@@ -1,9 +1,0 @@
-MiniStore - public validation report
-========================================
-
-[FAIL] BUILD
-       missing executable(s): coordinator, storage, client
-
-Result: 0/1 public tests passed.
-
-Passing these public tests is not a proof of complete correctness and does not determine the project grade.
