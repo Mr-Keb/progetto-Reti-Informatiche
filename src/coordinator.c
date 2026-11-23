@@ -3,5 +3,48 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include "utility.h"
+
+#define BACKLOG 16
+
+/*
+Voglio che venga usato come
+./coordinator <coordinator_port>
+*/
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        fprintf(stderr, "Troppi pochi argomenti\n");
+        return EXIT_FAILURE;
+    }
+
+    int port = atoi(argv[1]);
+    int coord_fd, clt_fd, stg_fd;
+    ssize_t clt_len, stg_len;
+    sockaddr_in coord_addr, clt_addr, stg_addr;
+
+    coord_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (coord_fd == -1) {
+        fprintf(stderr, "Errore nella creazione del socket coordinatore\n");
+        return EXIT_FAILURE;
+    }
+
+    memset(&coord_addr, 0, sizeof(coord_addr));
+    coord_addr.sin_family = AF_INET;
+    coord_addr.sin_port = htons(port);
+    coord_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
+    if (bind(coord_fd, (sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+        fprintf(stderr, "Errore nella bind del socket coordinator\n");
+        return EXIT_FAILURE;
+    }
+
+    if (listen(coord_fd, BACKLOG) == -1) {
+        fprintf(stderr, "Errore nella listen del coordinatore\n");
+        return EXIT_FAILURE;
+    }
+    return 0;
+}
