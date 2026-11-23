@@ -5,6 +5,7 @@
 #define MIN_FILE_NAME   1
 #define MAX_FILE_NAME   64
 #define MAX_ROW_LEN     512
+#define MAX_PKT_LEN     4096
 
 #define MIN_PORT_NUM    1
 #define MAX_PORT_NUM    65535
@@ -22,5 +23,5 @@
 #define MAX_STORAGE     16
 #define MAX_FILE        1024
 
-typedef struct sockaddr_in aoskcaddr_in;
-typedef struct sockaddr aoskcaddr;
+typedef struct sockaddr_in sockaddr_in;
+typedef struct sockaddr sockaddr;
