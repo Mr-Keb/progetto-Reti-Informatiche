@@ -6,7 +6,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include "utility.h"
+#include "const.h"
+#include "protocol.h"
 
 #define BACKLOG 16
 
@@ -17,18 +18,19 @@ Voglio che venga usato come
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        fprintf(stderr, "Troppi pochi argomenti\n");
+        fprintf(stderr, "Troppi o pochi argomenti; uso corretto:\n");
+        fprintf(stderr, "%s <coordinator_port>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
     int port = atoi(argv[1]);
     int coord_fd, clt_fd, stg_fd;
+    struct sockaddr_in coord_addr, clt_addr, stg_addr;
     ssize_t clt_len, stg_len;
-    sockaddr_in coord_addr, clt_addr, stg_addr;
 
     coord_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (coord_fd == -1) {
-        fprintf(stderr, "Errore nella creazione del socket coordinatore\n");
+        perror("Errore nella creazione del socket coordinatore");
         return EXIT_FAILURE;
     }
 
@@ -37,14 +39,16 @@ int main(int argc, char** argv) {
     coord_addr.sin_port = htons(port);
     coord_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    if (bind(coord_fd, (sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
-        fprintf(stderr, "Errore nella bind del socket coordinator\n");
+    if (bind(coord_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+        perror("Errore nella bind del socket coordinator");
         return EXIT_FAILURE;
     }
 
     if (listen(coord_fd, BACKLOG) == -1) {
-        fprintf(stderr, "Errore nella listen del coordinatore\n");
+        perror("Errore nella listen del coordinatore");
         return EXIT_FAILURE;
     }
+
+
     return 0;
 }

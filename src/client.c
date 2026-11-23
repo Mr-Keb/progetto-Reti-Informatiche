@@ -6,19 +6,21 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include "utility.h"
+#include "const.h"
+#include "protocol.h"
 
 /* 
 voglio che vangano utilizzati così
-./client <coordinator_port> put <local_ﬁle> <remote_name>
-./client <coordinator_port> get <remote_name> <local_ﬁle>
+./client <coordinator_port> put <local_file> <remote_name>
+./client <coordinator_port> get <remote_name> <local_file>
 ./client <coordinator_port> list
 */
 
 void invalid_use(char* arg) {
-    fprintf(stderr, "%s <coordinator_port> put <local_ﬁle> <remote_name>\n", arg);
-    fprintf(stderr, "%s <coordinator_port> get <remote_name> <local_ﬁle>\n", arg);
+    fprintf(stderr, "%s <coordinator_port> put <local_file> <remote_name>\n", arg);
+    fprintf(stderr, "%s <coordinator_port> get <remote_name> <local_file>\n", arg);
     fprintf(stderr, "%s <coordinator_port> list\n", arg);
+
 }
 
 int main(int argc, char** argv) {
@@ -36,12 +38,12 @@ int main(int argc, char** argv) {
 
     int coord_port = atoi(argv[1]);
     int strg_fd, coord_fd;
-    sockaddr_in coord_addr, strg_addr;
+    struct sockaddr_in coord_addr, strg_addr;
 
     strg_fd = socket(AF_INET, SOCK_STREAM, 0);
     coord_fd = socket(AF_INET, SOCK_STREAM, 0);
     if ((strg_fd  == -1) || (coord_fd == -1)) {
-        fprintf(stderr, "Errore nella creazione dei socket\n");
+        perror("Errore nella creazione dei socket");
         return EXIT_FAILURE;
     }
 
@@ -51,16 +53,15 @@ int main(int argc, char** argv) {
     coord_addr.sin_port = htons(coord_port);
     inet_pton(AF_INET, ADDR, &coord_addr.sin_addr);
 
-    if (connect(coord_fd, (sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
-        fprintf(stderr, "Connessione al coordinatore non riuscita\n");
+    if (connect(coord_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+        perror("Connessione al coordinatore non riuscita");
         return EXIT_FAILURE;
     }
 
     //struttra dello storage
     memset(&strg_addr, 0, sizeof(strg_addr));
     strg_addr.sin_family = AF_INET;
-    //la connessione allo storage sarà gestita dal coordinator
-    //strg_addr.sin_port = htons(strg_port);
+    //la connessione allo storage avviene in seguito, il coordinatore fornirà i dati
     inet_pton(AF_INET, ADDR, &strg_addr.sin_addr);
 
     
