@@ -73,6 +73,5 @@ int main(int argc, char** argv) {
     }
 
     close(clt_fd);
-
     return 0;
 }
