@@ -1,7 +1,15 @@
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
 #include "const.h"
 #include "protocol.h"
 
-const char* err_to_str(errors_t err) {
+char* err_to_str(errors_t err) {
     switch (err)
     {
     case ERR_BAD_REQUEST: return "ERR BAD_REQUEST";
@@ -14,4 +22,13 @@ const char* err_to_str(errors_t err) {
     case ERR_IO: return "ERR IO";
     default: return "ERR BAD_REQUEST";
     }
+}
+
+int control_remote_name(const char* name) {
+    if (strlen(name) < MIN_FILE_NAME || strlen(name) > MAX_FILE_NAME) {
+        fprintf(stderr, "<remote_name> %s malformato\n", name);
+        return -1;
+    }
+
+
 }

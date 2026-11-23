@@ -8,6 +8,7 @@
 #include <string.h>
 #include "const.h"
 #include "protocol.h"
+#include "protocol_client.h"
 
 /* 
 voglio che vangano utilizzati così
@@ -24,26 +25,13 @@ void invalid_use(char* arg) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 3 && argc != 5) {
-        fprintf(stderr, "Troppi o pochi argomenti inseriti:\n");
-        invalid_use(argv[0]);
-        return EXIT_FAILURE;
-    }
-
-    if ((strcmp(argv[2], "put") || argc != 5) && (strcmp(argv[2], "get") || argc != 5) && (strcmp(argv[2], "list") || argc != 3)) {
-        fprintf(stderr, "Numero errato di argomenti per il comando\n");
-        invalid_use(argv[0]);
-        return EXIT_FAILURE;
-    }
-
-    int coord_port = atoi(argv[1]);
-    int strg_fd, coord_fd;
+    uint32_t coord_port = atoi(argv[1]);
+    int clt_fd, strg_fd;
     struct sockaddr_in coord_addr, strg_addr;
 
-    strg_fd = socket(AF_INET, SOCK_STREAM, 0);
-    coord_fd = socket(AF_INET, SOCK_STREAM, 0);
-    if ((strg_fd  == -1) || (coord_fd == -1)) {
-        perror("Errore nella creazione dei socket");
+    clt_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (clt_fd == -1) {
+        perror("Socket");
         return EXIT_FAILURE;
     }
 
@@ -53,17 +41,31 @@ int main(int argc, char** argv) {
     coord_addr.sin_port = htons(coord_port);
     inet_pton(AF_INET, ADDR, &coord_addr.sin_addr);
 
-    if (connect(coord_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
-        perror("Connessione al coordinatore non riuscita");
-        return EXIT_FAILURE;
-    }
-
     //struttra dello storage
     memset(&strg_addr, 0, sizeof(strg_addr));
     strg_addr.sin_family = AF_INET;
     //la connessione allo storage avviene in seguito, il coordinatore fornirà i dati
     inet_pton(AF_INET, ADDR, &strg_addr.sin_addr);
 
-    
+    //inizio la connessione al coordinator
+    if (connect(clt_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+        perror("Connessione al coordinatore non riuscita");
+        close(clt_fd);
+        return EXIT_FAILURE;
+    }
+
+    while (1) {
+        //eseguo il controllo sulla correttezza del comando
+        char* mess = validate_client(argc, argv);
+        if (strcmp(mess, "OK") < 0) {
+            invalid_use(argv[0]);
+            int ret = send(clt_fd, mess, strlen(mess), 0);
+            break;
+        }
+        //agisco in base al comando inserito in esecuzione
+    }
+
+    close(clt_fd);
+
     return 0;
 }

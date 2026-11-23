@@ -23,10 +23,11 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    int port = atoi(argv[1]);
+    uint32_t port = atoi(argv[1]);
     int coord_fd, clt_fd, stg_fd;
     struct sockaddr_in coord_addr, clt_addr, stg_addr;
-    ssize_t clt_len, stg_len;
+    socklen_t clt_len, stg_len;
+    char buffer[MAX_CHUNK_LEN];
 
     coord_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (coord_fd == -1) {
@@ -49,6 +50,21 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    while (1) {
+        clt_len = sizeof(clt_addr);
+        clt_fd = accept(coord_fd, (struct sockaddr*) &clt_addr, &clt_len);
+        if (clt_fd == -1) {
+            perror("Errore nella accept del client");
+            close(clt_fd);
+            break;
+        }
+
+        int ret = recv(clt_fd, buffer, sizeof(buffer), 0);
+        if (ret != 0) {
+            buffer[ret] = '\0';
+            if (strcmp(buffer, "ERR BAD_REQUEST") == 0) printf("%s\n", buffer);
+        }
+    }
 
     return 0;
 }

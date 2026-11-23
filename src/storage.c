@@ -15,7 +15,7 @@ voglio che venga usato in questo modo
 ./storage <coordinator_port> <storage_port> <storage_directory>
 */
 
-int directory_validator(const char* storage_dir) {
+void directory_validator(const char* storage_dir) {
     struct stat st;
     if (stat(storage_dir, &st) == -1) {
         perror("Stat");
@@ -40,8 +40,8 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    int coord_port = atoi(argv[1]);
-    int stg_port = atoi(argv[2]);
+    uint32_t coord_port = atoi(argv[1]);
+    uint32_t stg_port = atoi(argv[2]);
 
     //controllo che il path sia utilizzabile
     directory_validator(argv[3]);
@@ -52,7 +52,6 @@ int main(int argc, char** argv) {
     ssize_t clt_len;
 
     stg_fd = socket(AF_INET, SOCK_STREAM, 0);
-    coord_fd = socket(AF_INET, SOCK_STREAM, 0);
 
     return 0;
 }

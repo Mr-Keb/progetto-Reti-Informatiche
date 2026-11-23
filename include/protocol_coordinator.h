@@ -1,0 +1,6 @@
+#ifndef PROTOCOL_COORDINATOR_H
+#define PROTOCOL_COORDINATOR_H
+
+
+
+#endif

@@ -1,0 +1,6 @@
+#ifndef PROTOCOL_STORAGE_H
+#define PROTOCOL_STORAGE_H
+
+
+
+#endif
