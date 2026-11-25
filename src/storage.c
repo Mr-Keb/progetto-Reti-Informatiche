@@ -51,7 +51,24 @@ int main(int argc, char** argv) {
     struct sockaddr_in coord_addr, stg_addr, clt_addr;
     ssize_t clt_len;
 
+    //inizializzazione dei descrittori del coordinator
+    memset(&coord_addr, 0, sizeof(coord_addr));
+    coord_addr.sin_family = AF_INET;
+    coord_addr.sin_port = htons(coord_port);
+    coord_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
+    //inizializzazione dei descrittori dello storage
+    memset(&stg_addr, 0, sizeof(stg_addr));
+    stg_addr.sin_family = AF_INET;
+    stg_addr.sin_port = htons(stg_port);
+    stg_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
     stg_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (stg_fd == -1) {
+        perror("Errore nella creazione del socket");
+        close(stg_fd);
+        return EXIT_FAILURE;
+    }
 
     return 0;
 }

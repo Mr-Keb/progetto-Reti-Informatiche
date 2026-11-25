@@ -56,11 +56,9 @@ int main(int argc, char** argv) {
 
     while (1) {
         //eseguo il controllo sulla correttezza del comando
-        char* mess = validate_client(argc, argv);
-        if (strcmp(mess, "OK") < 0) {
-            invalid_use(argv[0]);
-            int ret = send(clt_fd, mess, strlen(mess), 0);
-            break;
+        uint32_t err = validate_client(argc, argv);
+        if (err != OK) {
+            fprintf(stderr, "Errore nella validazione del client %s", err_to_str(err));
         }
         //agisco in base al comando inserito in esecuzione
     }
