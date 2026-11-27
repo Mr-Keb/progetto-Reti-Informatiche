@@ -21,9 +21,11 @@ char* err_to_str(uint32_t err) {
         case ERR_NOT_FOUND:     return "ERR NOT_FOUND";
         case ERR_IO:            return "ERR IO";
     }
+
+    return "UNKNOWN ERROR";
 }
 
-int is_valid_name_char(u_char c) {
+uint32_t is_valid_name_char(u_char c) {
     return (c >= 'A' && c <= 'Z') ||
            (c >= 'a' && c <= 'z') ||
            (c >= '0' && c <= '9') ||
@@ -31,7 +33,7 @@ int is_valid_name_char(u_char c) {
 }
 
 uint32_t control_remote_name(const char* name) {
-    int len = strlen(name);
+    size_t len = strlen(name);
 
     if (strlen(name) < MIN_FILE_NAME || strlen(name) > MAX_FILE_NAME) {
         return ERR_INVALID_NAME;
