@@ -25,7 +25,13 @@ void invalid_use(char* arg) {
 }
 
 int main(int argc, char** argv) {
-    uint32_t coord_port = atoi(argv[1]);
+    uint32_t err = validate_client(argc, argv);
+    if (err != OK) {
+        invalid_use(argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    uint16_t coord_port = atoi(argv[1]);
     int clt_fd, strg_fd;
     struct sockaddr_in coord_addr, strg_addr;
 
@@ -39,13 +45,19 @@ int main(int argc, char** argv) {
     memset(&coord_addr, 0, sizeof(coord_addr));
     coord_addr.sin_family = AF_INET;
     coord_addr.sin_port = htons(coord_port);
-    inet_pton(AF_INET, ADDR, &coord_addr.sin_addr);
+    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr)) {
+        perror("coordinator inet_pton");
+        return EXIT_FAILURE;
+    }
 
     //struttra dello storage
     memset(&strg_addr, 0, sizeof(strg_addr));
     strg_addr.sin_family = AF_INET;
     //la connessione allo storage avviene in seguito, il coordinatore fornirà i dati
-    inet_pton(AF_INET, ADDR, &strg_addr.sin_addr);
+    if (inet_pton(AF_INET, ADDR, &strg_addr.sin_addr)) {
+        perror("storage inet_pton");
+        return EXIT_FAILURE;
+    }
 
     //inizio la connessione al coordinator
     if (connect(clt_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
@@ -55,11 +67,8 @@ int main(int argc, char** argv) {
     }
 
     while (1) {
-        //eseguo il controllo sulla correttezza del comando
-        uint32_t err = validate_client(argc, argv);
-        if (err != OK) {
-            fprintf(stderr, "Errore nella validazione del client %s", err_to_str(err));
-        }
+        //connessione riuscita al coordinator
+
         //agisco in base al comando inserito in esecuzione
     }
 

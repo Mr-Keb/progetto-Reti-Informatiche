@@ -6,7 +6,6 @@ SRC_DIR := src
 BIN_DIR := bin
 
 TARGETS := coordinator storage client
-BINS    := $(addprefix $(BIN_DIR)/, $(TARGETS))
 
 # Oggetti condivisi da tutti gli attori
 COMMON_OBJS  := $(BIN_DIR)/protocol.o
@@ -20,20 +19,17 @@ CLIENT_OBJS  := $(BIN_DIR)/client.o $(BIN_DIR)/protocol_client.o $(COMMON_OBJS)
 ALL_OBJS := $(sort $(COORD_OBJS) $(STORAGE_OBJS) $(CLIENT_OBJS))
 DEPS     := $(ALL_OBJS:.o=.d)
 
-.PHONY: all clean $(TARGETS)
+.PHONY: all clean
 
-all: $(BINS)
+all: $(TARGETS)
 
-# Alias per poter eseguire "make coordinator", "make storage", "make client"
-$(TARGETS): %: $(BIN_DIR)/%
-
-$(BIN_DIR)/coordinator: $(COORD_OBJS)
+coordinator: $(COORD_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(BIN_DIR)/storage: $(STORAGE_OBJS)
+storage: $(STORAGE_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
-$(BIN_DIR)/client: $(CLIENT_OBJS)
+client: $(CLIENT_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(BIN_DIR)/%.o: $(SRC_DIR)/%.c | $(BIN_DIR)
@@ -43,6 +39,6 @@ $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
 clean:
-	rm -rf $(BIN_DIR)
+	rm -rf $(BIN_DIR) $(TARGETS)
 
 -include $(DEPS)

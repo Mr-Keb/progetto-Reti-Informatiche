@@ -1,4 +1,7 @@
 *.py
 *.txt
 *.pdf
+coordinator
+storage
+client
 bin/

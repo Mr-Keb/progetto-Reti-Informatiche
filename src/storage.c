@@ -9,29 +9,12 @@
 #include <stdlib.h>
 #include "const.h"
 #include "protocol.h"
+#include "protocol_storage.h"
 
 /*
 voglio che venga usato in questo modo
 ./storage <coordinator_port> <storage_port> <storage_directory>
 */
-
-void directory_validator(const char* storage_dir) {
-    struct stat st;
-    if (stat(storage_dir, &st) == -1) {
-        perror("Stat");
-        exit(EXIT_FAILURE);
-    }
-
-    if (!S_ISDIR(st.st_mode)) {
-        fprintf(stderr, "Errore: %s non è una directory.\n", storage_dir);
-        exit(EXIT_FAILURE);
-    }
-
-    if (access(storage_dir, R_OK | W_OK | X_OK) == -1) {
-        perror("Permessi della directory insufficienti");
-        exit(EXIT_FAILURE);
-    }
-} 
 
 int main(int argc, char** argv) {
     if (argc != 4) {
@@ -40,22 +23,27 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint32_t coord_port = atoi(argv[1]);
-    uint32_t stg_port = atoi(argv[2]);
+    uint16_t coord_port = atoi(argv[1]);
+    uint16_t stg_port = atoi(argv[2]);
 
     //controllo che il path sia utilizzabile
-    directory_validator(argv[3]);
-
+    if (directory_validator(argv[3]) == -1) return EXIT_FAILURE;
+    
     //lo storage fa da client nella connessione con il coordinator e fa da server nelle connessioni con i client
-    int coord_fd, stg_fd;
+    int coord_fd, stg_lstn_fd, stg_crd_fd;
     struct sockaddr_in coord_addr, stg_addr, clt_addr;
     ssize_t clt_len;
 
-    //inizializzazione dei descrittori del coordinator
-    memset(&coord_addr, 0, sizeof(coord_addr));
-    coord_addr.sin_family = AF_INET;
-    coord_addr.sin_port = htons(coord_port);
-    coord_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    //socket di ascolto
+    stg_lstn_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (stg_lstn_fd == -1) {
+        perror("listening socket");
+        return EXIT_FAILURE;
+    }
+
+    //uso SO_REUSEADDR per poter riavviare i processi in caso di errore
+    int opt = 1;
+    setsockopt(stg_lstn_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
     //inizializzazione dei descrittori dello storage
     memset(&stg_addr, 0, sizeof(stg_addr));
@@ -63,11 +51,48 @@ int main(int argc, char** argv) {
     stg_addr.sin_port = htons(stg_port);
     stg_addr.sin_addr.s_addr = htonl(INADDR_ANY);
 
-    stg_fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (stg_fd == -1) {
-        perror("Errore nella creazione del socket");
-        close(stg_fd);
+    if (bind(stg_lstn_fd, (struct sockaddr*) &stg_addr, sizeof(stg_addr)) == -1) {
+        perror("bind");
         return EXIT_FAILURE;
+    }
+
+    if (listen(stg_lstn_fd, MAXCONN) == -1) {
+        perror("listen");
+        return EXIT_FAILURE;
+    }
+
+    //inizializzazione dei descrittori del coordinator
+    memset(&coord_addr, 0, sizeof(coord_addr));
+    coord_addr.sin_family = AF_INET;
+    coord_addr.sin_port = htons(coord_port);
+    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr) == -1) {
+        perror("coordinator inet_pton");
+        return EXIT_FAILURE;
+    }
+
+    //connessione allo storage
+    stg_crd_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (stg_crd_fd == -1) {
+        perror("coord socket");
+        return EXIT_FAILURE;
+    }
+
+    //inizio la connessione con il coordinator
+    if (connect(stg_crd_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+        perror("Errore nella connessione al coordinatore");
+        close(stg_crd_fd);
+        return EXIT_FAILURE;
+    }
+    printf("Connessione al coordinator riuscita!\n");
+    if (send_registration(stg_crd_fd, stg_port) == -1) {
+        return EXIT_FAILURE;
+    }
+
+    printf("Register inviato correttamente!\n");
+
+    //connessione al coordinator riuscita
+    while (1) {
+
     }
 
     return 0;

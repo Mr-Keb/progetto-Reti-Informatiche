@@ -56,3 +56,16 @@ uint32_t control_remote_name(const char* name) {
     return OK;
 }
 
+uint32_t validate_client(int n_arg, char** args) {
+    if (n_arg != 3 && n_arg != 5) {
+        fprintf(stderr, "Numero scorretto di argomenti per il comando: %s\n", args[2]);
+        return ERR_BAD_REQUEST;
+    }
+
+    if ((strcmp(args[2], "put") || n_arg != 5) && (strcmp(args[2], "get") || n_arg != 5) && (strcmp(args[2], "list") || n_arg != 3)) {
+        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
+        return ERR_BAD_REQUEST;
+    }
+
+    return OK;
+}

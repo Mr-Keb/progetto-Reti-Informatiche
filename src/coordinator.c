@@ -8,8 +8,7 @@
 #include <string.h>
 #include "const.h"
 #include "protocol.h"
-
-#define BACKLOG 16
+#include "protocol_coordinator.h"
 
 /*
 Voglio che venga usato come
@@ -23,7 +22,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint32_t port = atoi(argv[1]);
+    uint16_t port = atoi(argv[1]);
     int coord_fd, clt_fd, stg_fd;
     struct sockaddr_in coord_addr, clt_addr, stg_addr;
     socklen_t clt_len, stg_len;
