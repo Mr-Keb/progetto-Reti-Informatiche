@@ -23,16 +23,20 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint16_t coord_port = atoi(argv[1]);
-    uint16_t stg_port = atoi(argv[2]);
-
+    
     //controllo che il path sia utilizzabile
     if (directory_validator(argv[3]) == -1) return EXIT_FAILURE;
     
+    
     //lo storage fa da client nella connessione con il coordinator e fa da server nelle connessioni con i client
-    int coord_fd, stg_lstn_fd, stg_crd_fd;
+    int coord_fd, stg_lstn_fd, stg_crd_fd, clt_fd;
     struct sockaddr_in coord_addr, stg_addr, clt_addr;
-    ssize_t clt_len;
+    socklen_t clt_len;
+    uint16_t coord_port = atoi(argv[1]);
+    uint16_t stg_port = atoi(argv[2]);
+
+    //buffer usato per la comunicazione con il coordinator, riceve sempre e solo messaggi corti ACK/REGISTERED
+    char crd_buffer[32];
 
     //socket di ascolto
     stg_lstn_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -65,7 +69,7 @@ int main(int argc, char** argv) {
     memset(&coord_addr, 0, sizeof(coord_addr));
     coord_addr.sin_family = AF_INET;
     coord_addr.sin_port = htons(coord_port);
-    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr) == -1) {
+    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr) <= 0) {
         perror("coordinator inet_pton");
         return EXIT_FAILURE;
     }
@@ -84,15 +88,40 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     printf("Connessione al coordinator riuscita!\n");
+
+    //invio del messaggio di registrazione al coordinatore
     if (send_registration(stg_crd_fd, stg_port) == -1) {
         return EXIT_FAILURE;
     }
 
     printf("Register inviato correttamente!\n");
 
-    //connessione al coordinator riuscita
-    while (1) {
+    //attendo l'invio di REGISTERED da parte del coordinator
+    int ret = recv(stg_crd_fd, crd_buffer, sizeof(crd_buffer) - 1, 0);
+    if (ret == -1) {
+        perror("Errore nella recv di registrazione");
+        return EXIT_FAILURE;
+    } else if (ret == 0) {
+        fprintf(stderr, "Errore nella rcv della registrazione: socket chiuso prematuramente\n");
+        return EXIT_FAILURE;
+    }
 
+    //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
+    crd_buffer[ret] = '\0';
+    if (validate_registration(crd_buffer) != 0) {
+        fprintf(stderr, "Errore nella registrazione al coordinatore\n");
+        return EXIT_FAILURE;
+    }
+    printf("Registrazione al coordinator avvenuta con successo\n");
+    //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
+    while (1) {
+        clt_len = sizeof(clt_addr);
+        clt_fd = accept(stg_lstn_fd, (struct sockaddr*) &clt_addr, &clt_len);
+        if (clt_fd < 0) {
+            perror("accept del client");
+        }
+
+        printf("Client accettato con successo\n");
     }
 
     return 0;

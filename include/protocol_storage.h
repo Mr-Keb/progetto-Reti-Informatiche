@@ -2,9 +2,12 @@
 #define PROTOCOL_STORAGE_H
 
 #define MAXCONN 16
-#define REGISTER "REGISTER"
 
 int directory_validator(const char*);
 int send_registration(int, uint16_t);
+int is_part(const char*);
+void clean_directory(const char*);
+int parse_storage_id(const char*, uint32_t*);
+int validate_registration(const char*);
 
 #endif

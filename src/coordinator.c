@@ -23,9 +23,11 @@ int main(int argc, char** argv) {
     }
 
     uint16_t port = atoi(argv[1]);
-    int coord_fd, clt_fd, stg_fd;
+    int coord_fd, clt_fd, new_fd;
     struct sockaddr_in coord_addr, clt_addr, stg_addr;
     socklen_t clt_len, stg_len;
+    stg_len = sizeof(stg_addr);
+    clt_len = sizeof(clt_addr);
     char buffer[MAX_CHUNK_LEN];
 
     coord_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -44,25 +46,46 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    if (listen(coord_fd, BACKLOG) == -1) {
+    if (listen(coord_fd, MAX_STORAGE) == -1) {
         perror("Errore nella listen del coordinatore");
         return EXIT_FAILURE;
     }
 
+    
+
     while (1) {
-        clt_len = sizeof(clt_addr);
-        clt_fd = accept(coord_fd, (struct sockaddr*) &clt_addr, &clt_len);
-        if (clt_fd == -1) {
-            perror("Errore nella accept del client");
-            close(clt_fd);
+        //prova per la connessione di uno storage
+        new_fd = accept(coord_fd, (struct sockaddr*) &stg_addr, &stg_len);
+        if (new_fd < 0) {
+            perror("accept in arrivo");
+            continue;
+        }
+
+        int ret = recv(new_fd, buffer, sizeof(buffer) - 1, 0);
+        if (ret == -1) {
+            perror("errore nella recv");
+            continue;
+        } else if (ret == 0) {
+            fprintf(stderr, "Socket chiuso permaturamente\n");
+            continue;
+        }
+
+        switch (get_command_type(buffer))
+        {
+        case CMD_REGISTER:
+            if (accept_registration(buffer) != -1) 
+            break;
+        
+        default:
             break;
         }
 
-        int ret = recv(clt_fd, buffer, sizeof(buffer), 0);
-        if (ret != 0) {
-            buffer[ret] = '\0';
-            if (strcmp(buffer, "ERR BAD_REQUEST") == 0) printf("%s\n", buffer);
+        if (accept_registration(buffer) == -1) {
+            fprintf(stderr, "Regsitrazione malformata");
+            close(new_fd);
+            continue;
         }
+        printf("Storage registrato con successo\n");
     }
 
     return 0;

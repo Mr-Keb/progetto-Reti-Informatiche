@@ -11,6 +11,8 @@
 #include "protocol.h"
 #include "protocol_storage.h"
 
+fd_set read_fds;        //insieme dei descrittori da manipolare, listen e coord
+
 int directory_validator(const char* storage_dir) {
     struct stat st;
     if (stat(storage_dir, &st) == -1) {
@@ -33,13 +35,11 @@ int directory_validator(const char* storage_dir) {
 
 int send_registration(int fd, uint16_t port) {
     char msg[64];
-    int len = snprintf(msg, sizeof(msg), "%s %u", REGISTER, port);
+    int len = snprintf(msg, sizeof(msg), "REGISTER %u", port);
 
     if (len < 0 || sizeof(len) >= sizeof(msg)) {
         return -1;
     }
-
-    printf("Invio di %s\n", msg);
 
     int ret = send(fd, msg, len, 0);
     if (ret == -1) {
@@ -50,5 +50,40 @@ int send_registration(int fd, uint16_t port) {
         return -1;
     }
     
+    return 0;
+}
+
+int is_part(const char* name) {
+    size_t len = strlen(name);
+    const char* suff = ".part";
+    size_t suff_len = 5;
+
+    if (len <= suff_len) {
+        return 0;
+    }
+
+    return strcmp(name + (len - suff_len), suff) == 0;
+}
+
+void clean_directory(const char* dir) {
+    
+}
+
+int parse_storage_id(const char* buf, uint32_t* stg_id) {
+    if (sscanf(buf, "%u", stg_id) != 1) {
+        return -1;
+    }
+
+    return 0;
+}
+
+int validate_registration(const char* buf) {
+    uint32_t stg_id;
+
+    //estraggo i vari campi dal buffer, uso 11 come lunghezza della stringa "REGISTERED "
+    if (strncmp(buf, "REGISTERED ", 11) != 0 || parse_storage_id(buf + 11, &stg_id) != 0) {
+        return -1;
+    }
+
     return 0;
 }
