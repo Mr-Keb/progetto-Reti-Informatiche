@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint16_t port = atoi(argv[1]);
+    uint32_t port = atoi(argv[1]);
     int coord_fd, clt_fd, new_fd;
     struct sockaddr_in coord_addr, clt_addr, stg_addr;
     socklen_t clt_len, stg_len;
@@ -51,8 +51,6 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    
-
     while (1) {
         //prova per la connessione di uno storage
         new_fd = accept(coord_fd, (struct sockaddr*) &stg_addr, &stg_len);
@@ -69,23 +67,43 @@ int main(int argc, char** argv) {
             fprintf(stderr, "Socket chiuso permaturamente\n");
             continue;
         }
+        buffer[ret] = '\0';
 
-        switch (get_command_type(buffer))
-        {
-        case CMD_REGISTER:
-            if (accept_registration(buffer) != -1) 
-            break;
-        
-        default:
-            break;
+        switch (get_command_type(buffer)) {
+            case CMD_REGISTER:
+                printf("Register ricevuta: %s\n", buffer);
+                int reg = accept_registration(buffer);
+                if (reg < 0) {
+                    const char* err_msg = (reg == -1) ? "ERR BAD_REQUEST\n" : "ERR INVALID_PORT\n";
+                    send(new_fd, err_msg, strlen(err_msg) - 1, 0);
+                    close(new_fd);
+                } else {
+                    if (stg_in_mem >= MAX_STORAGE) {
+                        fprintf(stderr, "Numero massimo di storage registrato\n");
+                        close(new_fd);
+                    } else if (send_registered(new_fd) == -1) {
+                        next_stg_id--;
+                        fprintf(stderr, "Errore nella send della registered\n");
+                        close(new_fd);
+                    } else {
+                        stgs[stg_in_mem].fd = new_fd;
+                        stgs[stg_in_mem].active = 1;
+                        stgs[stg_in_mem].id = next_stg_id;
+                        stgs[stg_in_mem].port = port;
+                        stg_in_mem++;
+                        printf("Registrazione andata a buon fine\n");
+                    }
+                }
+                break;
+
+            case CMD_STORED:
+                break;
+            
+            default:
+                break;
         }
 
-        if (accept_registration(buffer) == -1) {
-            fprintf(stderr, "Regsitrazione malformata");
-            close(new_fd);
-            continue;
-        }
-        printf("Storage registrato con successo\n");
+
     }
 
     return 0;

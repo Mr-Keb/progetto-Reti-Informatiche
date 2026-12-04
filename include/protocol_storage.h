@@ -4,7 +4,7 @@
 #define MAXCONN 16
 
 int directory_validator(const char*);
-int send_registration(int, uint16_t);
+int send_registration(int, uint32_t);
 int is_part(const char*);
 void clean_directory(const char*);
 int parse_storage_id(const char*, uint32_t*);

@@ -33,11 +33,12 @@ int directory_validator(const char* storage_dir) {
     return 0;
 } 
 
-int send_registration(int fd, uint16_t port) {
-    char msg[64];
-    int len = snprintf(msg, sizeof(msg), "REGISTER %u", port);
+int send_registration(int fd, uint32_t port) {
+    char msg[MAX_CHUNK_LEN];
+    int len = snprintf(msg, MAX_CHUNK_LEN, "REGISTER %u", port);
 
-    if (len < 0 || sizeof(len) >= sizeof(msg)) {
+    if (len < 0 || len >= MAX_CHUNK_LEN) {
+        fprintf(stderr, "Errore nella formazione della richiesta\n");
         return -1;
     }
 

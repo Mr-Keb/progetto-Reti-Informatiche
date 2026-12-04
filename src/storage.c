@@ -32,8 +32,8 @@ int main(int argc, char** argv) {
     int coord_fd, stg_lstn_fd, stg_crd_fd, clt_fd;
     struct sockaddr_in coord_addr, stg_addr, clt_addr;
     socklen_t clt_len;
-    uint16_t coord_port = atoi(argv[1]);
-    uint16_t stg_port = atoi(argv[2]);
+    uint32_t coord_port = atoi(argv[1]);
+    uint32_t stg_port = atoi(argv[2]);
 
     //buffer usato per la comunicazione con il coordinator, riceve sempre e solo messaggi corti ACK/REGISTERED
     char crd_buffer[32];
@@ -84,7 +84,6 @@ int main(int argc, char** argv) {
     //inizio la connessione con il coordinator
     if (connect(stg_crd_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
         perror("Errore nella connessione al coordinatore");
-        close(stg_crd_fd);
         return EXIT_FAILURE;
     }
     printf("Connessione al coordinator riuscita!\n");
@@ -109,10 +108,10 @@ int main(int argc, char** argv) {
     //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
     crd_buffer[ret] = '\0';
     if (validate_registration(crd_buffer) != 0) {
-        fprintf(stderr, "Errore nella registrazione al coordinatore\n");
+        fprintf(stderr, "Errore nella registrazione al coordinatore: %s\n", crd_buffer);
         return EXIT_FAILURE;
     }
-    printf("Registrazione al coordinator avvenuta con successo\n");
+    printf("Registrazione al coordinator avvenuta con successo: %s\n", crd_buffer);
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
     while (1) {
         clt_len = sizeof(clt_addr);
