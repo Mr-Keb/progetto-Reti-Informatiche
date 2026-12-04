@@ -1,10 +1,7 @@
 *.py
 *.txt
 *.pdf
-<<<<<<< HEAD
 coordinator
 storage
 client
-=======
->>>>>>> 3954795 (aggiugno gitignore)
 bin/
