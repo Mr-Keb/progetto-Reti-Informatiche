@@ -1,7 +1,7 @@
 *.py
 *.txt
 *.pdf
-coordinator
-storage
-client
+/client
+/coordinator
+/storage
 bin/
