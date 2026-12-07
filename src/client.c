@@ -34,7 +34,6 @@ int main(int argc, char** argv) {
     uint16_t coord_port = atoi(argv[1]);
     int clt_fd, strg_fd;
     struct sockaddr_in coord_addr, strg_addr;
-    char crd_buf[MAX_CHUNK_LEN];
 
     clt_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (clt_fd == -1) {
@@ -68,6 +67,11 @@ int main(int argc, char** argv) {
     }
     printf("Connessione al coordinatore avvenuta\n");
 
+    //inizializzo la connessione tramite il descrittore
+    des_conn crd_conn;
+    crd_conn.fd = clt_fd;
+    crd_conn.len = 0;
+
     //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
     switch (get_command_type(argv[2]))
     {
@@ -94,7 +98,7 @@ int main(int argc, char** argv) {
         printf("Comando inviato\n");
 
         //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-        ret = recv(clt_fd, crd_buf, MAX_CHUNK_LEN, 0);
+        ret = recv_line(&crd_conn, crd_conn.buffer, MAX_CHUNK_LEN);
         if (ret == -1) {
             perror("ricezione dal coordinatore");
             return EXIT_FAILURE;
@@ -102,8 +106,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
             return EXIT_FAILURE;
         }
-        crd_buf[ret] = '\0';
-        printf("Ricevuto messaggio %s", crd_buf);
+        crd_conn.buffer[ret] = '\0';
+        printf("Ricevuto messaggio %s", crd_conn.buffer);
 
         close(clt_fd);
         return 0;

@@ -27,14 +27,14 @@ char* err_to_str(uint32_t err) {
     return "UNKNOWN ERROR";
 }
 
-ssize_t recv_line(sock_conn* s, char* buffer, size_t max_len) {
+ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     while (1) {
         //controllo che nel buffer ci sia il carattere '\n'
         char* c = memchr(s->buffer, '\n', s->len);
         if (c != NULL) {
             //ho ricevuto almeno un messaggio intero, ricordo la lunghezza includendo '\n'
             ssize_t line_len = (c - s->buffer) + 1;
-            if (line_len >= max_len) return -1;
+            if (line_len >= (ssize_t)max_len) return -1;
 
             //scrivo il messaggio fino a \n nel buffer di uscita
             memcpy(buffer, s->buffer, line_len);
@@ -90,7 +90,7 @@ uint32_t control_remote_name(const char* name) {
 
 uint32_t validate_client(int n_arg, char* args) {
     if (n_arg != 3 && n_arg != 5) {
-        fprintf(stderr, "Numero scorretto di argomenti per il comando: %s\n", args[2]);
+        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
         return ERR_BAD_REQUEST;
     }
 
@@ -103,7 +103,7 @@ uint32_t validate_client(int n_arg, char* args) {
 }
 
 //invia tutto il file in chunk da 4KB
-int send_file(sock_conn* s, const char* path, ssize_t size) {
+int send_file(des_conn* s, const char* path, ssize_t size) {
     if (!s || s->fd < 0) return ERR_IO;
     if (size < 0 || size > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
 
@@ -135,10 +135,10 @@ int send_file(sock_conn* s, const char* path, ssize_t size) {
         }
 
         //ciclo interno per inviare 4KB
-        int chunk_sent = 0;
-        while (chunk_sent < MAX_CHUNK_LEN) {
-            int ret = send(s->fd, buffer, n, 0);
-            if (ret == -1 || ret == 0) {
+        size_t chunk_sent = 0;
+        while (chunk_sent < (size_t)n) {
+            ssize_t ret = send(s->fd, buffer + chunk_sent, (size_t)n - chunk_sent, 0);
+            if (ret <= 0) {
                 close(file_fd);
                 return ERR_IO;
             }
