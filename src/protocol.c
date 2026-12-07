@@ -122,7 +122,7 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
         return ERR_INVALID_SIZE;
     }
 
-    char buffer[MAX_CHUNK_LEN];
+    char buffer[MAX_LINE_LEN];
     size_t total_sent = 0;
     while (total_sent < (size_t)size) {
         size_t to_read = MAX_CHUNK_LEN;

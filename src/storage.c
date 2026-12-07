@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
     uint32_t stg_port = atoi(argv[2]);
 
     //buffer usato per la comunicazione con il coordinator, riceve sempre e solo messaggi corti ACK/REGISTERED
-    char crd_buffer[32];
+    char crd_buffer[MAX_LINE_LEN];
 
     //socket di ascolto
     stg_lstn_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -88,6 +88,10 @@ int main(int argc, char** argv) {
     }
     printf("Connessione al coordinator riuscita!\n");
 
+    des_conn crd_conn;
+    crd_conn.fd = stg_crd_fd;
+    crd_conn.len = 0;
+
     //invio del messaggio di registrazione al coordinatore
     if (send_registration(stg_crd_fd, stg_port) == -1) {
         return EXIT_FAILURE;
@@ -96,7 +100,7 @@ int main(int argc, char** argv) {
     printf("Register inviato correttamente!\n");
 
     //attendo l'invio di REGISTERED da parte del coordinator
-    int ret = recv(stg_crd_fd, crd_buffer, sizeof(crd_buffer) - 1, 0);
+    int ret = recv_line(&crd_conn, crd_buffer, sizeof(crd_buffer) - 1);
     if (ret == -1) {
         perror("Errore nella recv di registrazione");
         return EXIT_FAILURE;
@@ -115,6 +119,7 @@ int main(int argc, char** argv) {
 
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
     while (1) {
+
         clt_len = sizeof(clt_addr);
         clt_fd = accept(stg_lstn_fd, (struct sockaddr*) &clt_addr, &clt_len);
         if (clt_fd < 0) {

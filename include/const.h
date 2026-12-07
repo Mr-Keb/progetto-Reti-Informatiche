@@ -7,7 +7,7 @@
 #define MAX_FILE_SIZE       10485760
 #define MIN_FILE_NAME       1
 #define MAX_FILE_NAME       64
-#define MAX_ROW_LEN         512
+#define MAX_LINE_LEN        512
 #define MAX_CHUNK_LEN       4096
 
 #define MIN_PORT_NUM        1

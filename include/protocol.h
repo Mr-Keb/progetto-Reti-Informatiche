@@ -12,7 +12,7 @@ typedef enum {
 
 typedef struct {
     int fd;
-    char buffer[MAX_CHUNK_LEN];     //contiene il messaggio ricevuto
+    char buffer[MAX_LINE_LEN];      //contiene il messaggio ricevuto
     size_t len;                     //numero di byte validi in buffer (fino a \n)
 } des_conn;
 
