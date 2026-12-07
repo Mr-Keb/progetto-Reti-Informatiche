@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     printf("Registrazione al coordinator avvenuta con successo: %s\n", crd_buffer);
+
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
     while (1) {
         clt_len = sizeof(clt_addr);

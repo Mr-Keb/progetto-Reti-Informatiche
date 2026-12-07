@@ -25,7 +25,7 @@ void invalid_use(char* arg) {
 }
 
 int main(int argc, char** argv) {
-    uint32_t err = validate_client(argc, argv);
+    uint32_t err = validate_client(argc, argv[2]);
     if (err != OK) {
         invalid_use(argv[0]);
         return EXIT_FAILURE;
@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
     uint16_t coord_port = atoi(argv[1]);
     int clt_fd, strg_fd;
     struct sockaddr_in coord_addr, strg_addr;
+    char crd_buf[MAX_CHUNK_LEN];
 
     clt_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (clt_fd == -1) {
@@ -45,7 +46,7 @@ int main(int argc, char** argv) {
     memset(&coord_addr, 0, sizeof(coord_addr));
     coord_addr.sin_family = AF_INET;
     coord_addr.sin_port = htons(coord_port);
-    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr)) {
+    if (inet_pton(AF_INET, ADDR, &coord_addr.sin_addr) <= 0) {
         perror("coordinator inet_pton");
         return EXIT_FAILURE;
     }
@@ -54,7 +55,7 @@ int main(int argc, char** argv) {
     memset(&strg_addr, 0, sizeof(strg_addr));
     strg_addr.sin_family = AF_INET;
     //la connessione allo storage avviene in seguito, il coordinatore fornirà i dati
-    if (inet_pton(AF_INET, ADDR, &strg_addr.sin_addr)) {
+    if (inet_pton(AF_INET, ADDR, &strg_addr.sin_addr) <= 0) {
         perror("storage inet_pton");
         return EXIT_FAILURE;
     }
@@ -65,13 +66,52 @@ int main(int argc, char** argv) {
         close(clt_fd);
         return EXIT_FAILURE;
     }
+    printf("Connessione al coordinatore avvenuta\n");
 
-    while (1) {
-        //connessione riuscita al coordinator
+    //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
+    switch (get_command_type(argv[2]))
+    {
+    case CMD_GET:
+        /* code */
+        close(clt_fd);
+        return 0;
+    
+    case CMD_PUT:
+        //code
+        close(clt_fd);
+        return 0;
 
-        //agisco in base al comando inserito in esecuzione
+    case CMD_LIST:
+        //invio il comando al coordinatore
+        int ret = send(clt_fd, argv[2], strlen(argv[2]), 0);
+        if (ret == -1) {
+            perror("invio del comando al coordinatore");
+            return EXIT_FAILURE;
+        } else if (ret == 0) {
+            fprintf(stderr, "Socket coordinatore chiuso prematuramente\n");
+            return EXIT_FAILURE;
+        }
+        printf("Comando inviato\n");
+
+        //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
+        ret = recv(clt_fd, crd_buf, MAX_CHUNK_LEN, 0);
+        if (ret == -1) {
+            perror("ricezione dal coordinatore");
+            return EXIT_FAILURE;
+        } else if (ret == 0) {
+            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+            return EXIT_FAILURE;
+        }
+        crd_buf[ret] = '\0';
+        printf("Ricevuto messaggio %s", crd_buf);
+
+        close(clt_fd);
+        return 0;
+    
+    default:
+        close(clt_fd);
+        return EXIT_FAILURE;
     }
 
-    close(clt_fd);
     return 0;
 }

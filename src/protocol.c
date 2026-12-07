@@ -1,11 +1,13 @@
 #include <sys/types.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <fcntl.h>
 #include "const.h"
 #include "protocol.h"
 
@@ -23,6 +25,36 @@ char* err_to_str(uint32_t err) {
     }
 
     return "UNKNOWN ERROR";
+}
+
+ssize_t recv_line(sock_conn* s, char* buffer, size_t max_len) {
+    while (1) {
+        //controllo che nel buffer ci sia il carattere '\n'
+        char* c = memchr(s->buffer, '\n', s->len);
+        if (c != NULL) {
+            //ho ricevuto almeno un messaggio intero, ricordo la lunghezza includendo '\n'
+            ssize_t line_len = (c - s->buffer) + 1;
+            if (line_len >= max_len) return -1;
+
+            //scrivo il messaggio fino a \n nel buffer di uscita
+            memcpy(buffer, s->buffer, line_len);
+            buffer[line_len] = '\0';
+
+            //sposto in cima la buffer i byte da conservare per il prossimo messaggio, successivi a '\n'
+            s->len -= line_len;
+            memmove(s->buffer, c + 1, s->len);
+            return line_len;
+        }
+
+        //nessun '\n' trovato, se il buffer è già pieno la riga è troppo lunga
+        if (s->len >= sizeof(s->buffer)) return -1;
+
+        //leggo il messaggio in arrivo al socket
+        int ret = recv(s->fd, s->buffer + s->len, sizeof(s->buffer) - s->len, 0);
+        if (ret == -1) return -1;
+        if (ret == 0) return (s->len == 0) ? 0 : -1;    //se len è 0 è pulito, altrimenti la stringa è troncata
+        s->len += (size_t)ret;
+    }
 }
 
 uint32_t is_valid_name_char(u_char c) {
@@ -56,13 +88,13 @@ uint32_t control_remote_name(const char* name) {
     return OK;
 }
 
-uint32_t validate_client(int n_arg, char** args) {
+uint32_t validate_client(int n_arg, char* args) {
     if (n_arg != 3 && n_arg != 5) {
         fprintf(stderr, "Numero scorretto di argomenti per il comando: %s\n", args[2]);
         return ERR_BAD_REQUEST;
     }
 
-    if ((strcmp(args[2], "put") || n_arg != 5) && (strcmp(args[2], "get") || n_arg != 5) && (strcmp(args[2], "list") || n_arg != 3)) {
+    if ((strcmp(args, "put") || n_arg != 5) && (strcmp(args, "get") || n_arg != 5) && (strcmp(args, "list") || n_arg != 3)) {
         fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
         return ERR_BAD_REQUEST;
     }
@@ -70,3 +102,63 @@ uint32_t validate_client(int n_arg, char** args) {
     return OK;
 }
 
+//invia tutto il file in chunk da 4KB
+int send_file(sock_conn* s, const char* path, ssize_t size) {
+    if (!s || s->fd < 0) return ERR_IO;
+    if (size < 0 || size > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+
+    struct stat st;
+
+    int file_fd = open(path, O_RDONLY);
+    if (file_fd == -1) return ERR_NOT_FOUND;
+
+    if (fstat(file_fd, &st) == -1 || S_ISREG(st.st_mode) == 0) {
+        close(file_fd);
+        return ERR_NOT_FOUND;
+    }
+
+    if (st.st_size < size || st.st_size > size) {
+        close(file_fd);
+        return ERR_INVALID_SIZE;
+    }
+
+    char buffer[MAX_CHUNK_LEN];
+    size_t total_sent = 0;
+    while (total_sent < (size_t)size) {
+        size_t to_read = MAX_CHUNK_LEN;
+        if (size - total_sent < to_read) to_read = size - total_sent;
+
+        ssize_t n = read(file_fd, buffer, to_read);
+        if (n == -1 || n == 0) {
+            close(file_fd);
+            return ERR_IO;
+        }
+
+        //ciclo interno per inviare 4KB
+        int chunk_sent = 0;
+        while (chunk_sent < MAX_CHUNK_LEN) {
+            int ret = send(s->fd, buffer, n, 0);
+            if (ret == -1 || ret == 0) {
+                close(file_fd);
+                return ERR_IO;
+            }
+
+            chunk_sent += ret;
+        }
+
+        total_sent += chunk_sent;
+    }
+
+    close(file_fd);
+    return OK;
+}
+
+cmd_type get_command_type(const char* buf) {
+    if (strncmp(buf, "REGISTER", 8) == 0) return CMD_REGISTER;
+    if (strncmp(buf, "STORED", 6) == 0) return CMD_STORED;
+    if (strncmp(buf, "GET", 3) == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
+    if (strncmp(buf, "PUT", 3) == 0 || strncmp(buf, "put", 3) == 0) return CMD_PUT;
+    if (strncmp(buf, "list", 4) == 0) return CMD_LIST;
+
+    return CMD_INVALID;
+}

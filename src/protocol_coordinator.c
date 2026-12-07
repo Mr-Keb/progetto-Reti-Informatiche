@@ -10,11 +10,12 @@
 #include "protocol.h"
 #include "protocol_coordinator.h"
 
+stg_des stgs[MAX_STORAGE];
 uint32_t next_stg_id = 0;
 uint32_t stg_in_mem = 0;
 
-stg_des stgs[MAX_STORAGE];
 file_des files[MAX_FILE];
+uint32_t files_in_mem = 0;
 
 int parse_storage_port(const char* buf, uint32_t* port) {
     if (sscanf(buf, "%u", port) != 1) return -1;
@@ -22,21 +23,11 @@ int parse_storage_port(const char* buf, uint32_t* port) {
     return 0;
 }
 
-int accept_registration(const char* buf) {
+uint32_t accept_registration(const char* buf) {
     uint32_t port = 0;
-    if (strncmp(buf, "REGISTER ", 9) != 0) return -1;
-    if (parse_storage_port(buf + 9, &port) != 0) return -2;
-    return 0;
-}
-
-cmd_type get_command_type(const char* buf) {
-    if (strncmp(buf, "REGISTER ", 9) == 0) return CMD_REGISTER;
-    if (strncmp(buf, "STORED ", 7) == 0) return CMD_STORED;
-    if (strncmp(buf, "GET ", 4) == 0) return CMD_GET;
-    if (strncmp(buf, "PUT ", 4) == 0) return CMD_PUT;
-    if (strncmp(buf, "LIST ", 5) == 0) return CMD_LIST;
-
-    return CMD_INVALID;
+    if (strncmp(buf, "REGISTER ", 9) != 0) return ERR_BAD_REQUEST;
+    if (parse_storage_port(buf + 9, &port) != 0) return ERR_INVALID_PORT;
+    return OK;
 }
 
 int send_registered(int fd) {
@@ -55,6 +46,44 @@ int send_registered(int fd) {
     } else if (ret == 0) {
         fprintf(stderr, "Socket dello storage chiuso precocemente\n");
         return -1;
+    }
+
+    return 0;
+}
+
+int send_list(int sock_fd) {
+    char buffer[MAX_CHUNK_LEN];
+    int len = snprintf(buffer, MAX_CHUNK_LEN, "FILES %u\n", files_in_mem);
+
+    if (len < 0 || len >= MAX_CHUNK_LEN) {
+        fprintf(stderr, "Errore nella formazione del messaggio\n");
+        return -1;
+    }
+
+    int ret = send(sock_fd, buffer, len, 0);
+    if (ret == -1) {
+        perror("send del primo messaggio");
+        return -1;
+    } else if (ret == 0) {
+        fprintf(stderr, "Socket client chiuso prematuramente\n");
+        return -1;
+    }
+
+    for (size_t i = 0; i < files_in_mem; i++) {
+        len = snprintf(buffer, MAX_CHUNK_LEN, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
+        if (len < 0 || len >= MAX_CHUNK_LEN) {
+            fprintf(stderr, "Errore nella formazione del messaggio\n");
+            return -1;
+        }
+
+        ret = send(sock_fd, buffer, len, 0);
+        if (ret == -1) {
+            perror("send del primo messaggio");
+            return -1;
+        } else if (ret == 0) {
+            fprintf(stderr, "Socket client chiuso prematuramente\n");
+            return -1;
+        }
     }
 
     return 0;
