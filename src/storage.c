@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
 
     des_conn crd_conn;
     crd_conn.fd = stg_crd_fd;
-    crd_conn.len = 0;
+    crd_conn.rec_len = 0;
 
     //invio del messaggio di registrazione al coordinatore
     if (send_registration(stg_crd_fd, stg_port) == -1) {

@@ -30,30 +30,30 @@ char* err_to_str(uint32_t err) {
 ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     while (1) {
         //controllo che nel buffer ci sia il carattere '\n'
-        char* c = memchr(s->buffer, '\n', s->len);
+        char* c = memchr(s->rec_buffer, '\n', s->rec_len);
         if (c != NULL) {
             //ho ricevuto almeno un messaggio intero, ricordo la lunghezza includendo '\n'
-            ssize_t line_len = (c - s->buffer) + 1;
+            ssize_t line_len = (c - s->rec_buffer) + 1;
             if (line_len >= (ssize_t)max_len) return -1;
 
             //scrivo il messaggio fino a \n nel buffer di uscita
-            memcpy(buffer, s->buffer, line_len);
+            memcpy(buffer, s->rec_buffer, line_len);
             buffer[line_len] = '\0';
 
             //sposto in cima la buffer i byte da conservare per il prossimo messaggio, successivi a '\n'
-            s->len -= line_len;
-            memmove(s->buffer, c + 1, s->len);
+            s->rec_len -= line_len;
+            memmove(s->rec_buffer, c + 1, s->rec_len);
             return line_len;
         }
 
         //nessun '\n' trovato, se il buffer è già pieno la riga è troppo lunga
-        if (s->len >= sizeof(s->buffer)) return -1;
+        if (s->rec_len >= sizeof(s->rec_buffer)) return -1;
 
         //leggo il messaggio in arrivo al socket
-        int ret = recv(s->fd, s->buffer + s->len, sizeof(s->buffer) - s->len, 0);
+        int ret = recv(s->fd, s->rec_buffer + s->rec_len, sizeof(s->rec_buffer) - s->rec_len, 0);
         if (ret == -1) return -1;
-        if (ret == 0) return (s->len == 0) ? 0 : -1;    //se len è 0 è pulito, altrimenti la stringa è troncata
-        s->len += (size_t)ret;
+        if (ret == 0) return (s->rec_len == 0) ? 0 : -1;    //se len è 0 è pulito, altrimenti la stringa è troncata
+        s->rec_len += (size_t)ret;
     }
 }
 

@@ -90,6 +90,13 @@ int main(int argc, char** argv) {
 
                     //registro il nuovo file descriptor all'interno del set
                     FD_SET(new_fd, &master);
+
+                    //associo il socket ad una connessione
+                    connections[new_fd].fd = new_fd;
+                    connections[new_fd].active = 1;
+                    connections[new_fd].rec_len = 0;
+                    connections[new_fd].snd_len = 0;
+                    connections[new_fd].snd_off = 0;
                     if (new_fd > max_fd) max_fd = new_fd;   //cambio il massimo in caso
                 }
             } else {

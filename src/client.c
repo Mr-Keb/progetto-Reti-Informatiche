@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
     //inizializzo la connessione tramite il descrittore
     des_conn crd_conn;
     crd_conn.fd = clt_fd;
-    crd_conn.len = 0;
+    crd_conn.rec_len = 0;
 
     //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
     switch (get_command_type(argv[2]))
@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
         printf("Comando inviato\n");
 
         //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-        ret = recv_line(&crd_conn, crd_conn.buffer, MAX_CHUNK_LEN);
+        ret = recv_line(&crd_conn, crd_conn.rec_buffer, MAX_CHUNK_LEN);
         if (ret == -1) {
             perror("ricezione dal coordinatore");
             return EXIT_FAILURE;
@@ -106,8 +106,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
             return EXIT_FAILURE;
         }
-        crd_conn.buffer[ret] = '\0';
-        printf("Ricevuto messaggio %s", crd_conn.buffer);
+        crd_conn.rec_buffer[ret] = '\0';
+        printf("Ricevuto messaggio %s", crd_conn.rec_buffer);
 
         close(clt_fd);
         return 0;

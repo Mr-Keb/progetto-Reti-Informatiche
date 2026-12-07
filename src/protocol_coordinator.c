@@ -13,12 +13,14 @@
 #include "protocol.h"
 #include "protocol_coordinator.h"
 
-stg_des stgs[MAX_STORAGE];
+stg_des stgs[MAX_STORAGE] = {0};
 uint32_t next_stg_id = 0;
 uint32_t stg_in_mem = 0;
 
-file_des files[MAX_FILE];
+file_des files[MAX_FILE] = {0};
 uint32_t files_in_mem = 0;
+
+des_conn connections[FD_SETSIZE] = {0};
 
 int parse_storage_port(const char* buf, uint32_t* port) {
     if (sscanf(buf, "%u", port) != 1) return -1;

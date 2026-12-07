@@ -12,8 +12,16 @@ typedef enum {
 
 typedef struct {
     int fd;
-    char buffer[MAX_LINE_LEN];      //contiene il messaggio ricevuto
-    size_t len;                     //numero di byte validi in buffer (fino a \n)
+    int active;                         //indica se la connessione è attiva
+
+    //ricezione
+    char rec_buffer[MAX_LINE_LEN];      //contiene il messaggio ricevuto
+    size_t rec_len;                     //byte validi in rec_buffer
+
+    //invio
+    char snd_buffer[MAX_LINE_LEN];      //messaggio da inviare
+    size_t snd_len;                     //byte validi in snd_buffer
+    size_t snd_off;                     //offset del buffer di invio
 } des_conn;
 
 ssize_t recv_line(des_conn*, char*, size_t);
