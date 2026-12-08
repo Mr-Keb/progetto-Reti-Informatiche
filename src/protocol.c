@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <errno.h>
 #include <string.h>
 #include <fcntl.h>
 #include "const.h"
@@ -27,6 +28,7 @@ char* err_to_str(uint32_t err) {
     return "UNKNOWN ERROR";
 }
 
+//verrà usato da client e storage per attendere i messagi da parte del coordinator e per la comunicazione tra loro
 ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     while (1) {
         //controllo che nel buffer ci sia il carattere '\n'
@@ -56,6 +58,8 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
         s->rec_len += (size_t)ret;
     }
 }
+
+
 
 uint32_t is_valid_name_char(u_char c) {
     return (c >= 'A' && c <= 'Z') ||

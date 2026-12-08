@@ -87,15 +87,10 @@ int main(int argc, char** argv) {
 
     case CMD_LIST:
         //invio il comando al coordinatore
-        int ret = send(clt_fd, argv[2], strlen(argv[2]), 0);
-        if (ret == -1) {
-            perror("invio del comando al coordinatore");
-            return EXIT_FAILURE;
-        } else if (ret == 0) {
-            fprintf(stderr, "Socket coordinatore chiuso prematuramente\n");
-            return EXIT_FAILURE;
-        }
-        printf("Comando inviato\n");
+        int ret = send_cmd_list(&crd_conn, argv[2], strlen(argv[2]));
+        if (ret == -1) return EXIT_FAILURE;
+        
+        printf("Comando list inviato\n");
 
         //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
         ret = recv_line(&crd_conn, crd_conn.rec_buffer, MAX_CHUNK_LEN);

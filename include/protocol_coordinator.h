@@ -5,6 +5,7 @@ typedef struct {
     char remote_name[MAX_FILE_NAME + 1];
     uint32_t stg_id;
     size_t file_size;
+    int active;                 //indica se il file è attivo
 } file_des;
 
 typedef struct {
@@ -12,7 +13,16 @@ typedef struct {
     uint8_t active;
     uint32_t id;
     uint32_t port;
+    int file_indexes[MAX_FILE]; //indici di file registrati
+    int indexes;                //conto di quanti indici ho registrato
 } stg_des;
+
+typedef enum {
+    RECV_COMPLETE   = 0,
+    RECV_INCOMPLETE = -1,
+    RECV_ERROR      = -2,
+    RECV_CLOSED     = -3
+} recv_errors;
 
 extern stg_des stgs[MAX_STORAGE];           //array di storage che può gestire un coordinatore
 extern uint32_t next_stg_id;
@@ -25,8 +35,11 @@ extern uint32_t files_in_mem;
 extern des_conn connections[FD_SETSIZE];    //array di connessioni ai socket
 
 int parse_storage_port(const char*, uint32_t*);
-uint32_t accept_registration(const char*);
+uint32_t accept_registration(const char*, uint32_t*);
 int send_registered(int);
 int send_list(int);
+int accept_connection(int, struct sockaddr*, socklen_t*);
+void close_connection(des_conn*);
+int recv_nonblock(des_conn*, char*, size_t);
 
 #endif

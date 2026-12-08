@@ -28,10 +28,9 @@ int parse_storage_port(const char* buf, uint32_t* port) {
     return 0;
 }
 
-uint32_t accept_registration(const char* buf) {
-    uint32_t port = 0;
+uint32_t accept_registration(const char* buf, uint32_t *port) {
     if (strncmp(buf, "REGISTER ", 9) != 0) return ERR_BAD_REQUEST;
-    if (parse_storage_port(buf + 9, &port) != 0) return ERR_INVALID_PORT;
+    if (parse_storage_port(buf + 9, port) != 0) return ERR_INVALID_PORT;
     return OK;
 }
 
@@ -94,7 +93,7 @@ int send_list(int sock_fd) {
     return 0;
 }
 
-int accept_connection(int fd, struct sockaddr_in* new_addr, socklen_t* new_fd_len) {
+int accept_connection(int fd, struct sockaddr* new_addr, socklen_t* new_fd_len) {
     while (1) {
         //prova per la connessione di un'entità
         int new_fd = accept(fd, (struct sockaddr*) new_addr, new_fd_len);
@@ -125,4 +124,70 @@ int accept_connection(int fd, struct sockaddr_in* new_addr, socklen_t* new_fd_le
 
         return new_fd;
     }
+}
+
+void close_connection(des_conn* c) {
+    //cerco nella lista degli storage il fd, in caso rimuovo da lì
+    for (int i = 0; i < MAX_STORAGE; i++) {
+        if (!stgs[i].active) continue;
+
+        //trovo storage attivi, chiudo quello corrispondente
+        if (stgs[i].fd == c->fd) {
+            stgs[i].active = 0;
+            for (int j = 0; j < stgs[i].indexes; j++) {
+                files[stgs[i].file_indexes[j]].active = 0;
+                files_in_mem--;
+            }
+
+            stgs[i].indexes = 0;
+            stg_in_mem--;
+        }
+    }
+
+    //il fd non si riferisce ad uno storage, chiudo normalmente il file
+    c->active = 0;
+    close(c->fd);
+}
+
+int extract_message(des_conn* c, char* buf, size_t size) {
+    //controllo per messaggi già in memoria
+    char* mark = memchr(c->rec_buffer, '\n', c->rec_len);
+    //nessun messaggio completo in memoria
+    if (mark == NULL) return RECV_INCOMPLETE;
+
+    //trovato carattere '\n', aggiorno i buffer e restituisco 0
+    size_t mess_len = (size_t)(mark - c->rec_buffer);
+    //ho avuto un errore grave
+    if (mess_len + 1 > size) return RECV_ERROR;
+
+    memcpy(buf, c->rec_buffer, mess_len);
+    buf[mess_len] = '\0';
+
+    //sposto all'inizio i byte dopo il messaggio completo
+    size_t rem_bytes = c->rec_len - mess_len - 1;
+    memmove(c->rec_buffer, mark + 1, rem_bytes);
+    c->rec_len = rem_bytes;
+    return RECV_COMPLETE;
+}
+
+//funzione che permette al coordinator di ricevere messaggi, controllare se sono completi e non bloccarsi
+//dovrà mantenere nel buffer della connessione i caratteri ricevuti
+int recv_nonblock(des_conn* c, char* buf, size_t size) {
+    int res = extract_message(c, buf, size);
+    if (res == RECV_COMPLETE) return res; //messaggio pronto all'uso, già in buf
+    else if (res == RECV_ERROR) return res; //errore greave, gestire
+
+    //controllo di avere spazio nel buffer
+    if (c->rec_len >= sizeof(c->rec_buffer)) return RECV_ERROR;
+    
+    //nessun messaggio intero nel buffer, eseguo una recv ed estraggo
+    res = recv(c->fd, c->rec_buffer + c->rec_len, sizeof(c->rec_buffer) - c->rec_len, 0);
+    if (res == -1) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return RECV_INCOMPLETE;
+        if (errno == EINTR) return RECV_INCOMPLETE;
+        return RECV_ERROR;  //errore grave
+    } else if (res == 0) return RECV_CLOSED;
+
+    c->rec_len += (size_t)res;
+    return extract_message(c, buf, size);
 }

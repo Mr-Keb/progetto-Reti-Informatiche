@@ -11,8 +11,6 @@
 #include "protocol.h"
 #include "protocol_storage.h"
 
-fd_set read_fds;        //insieme dei descrittori da manipolare, listen e coord
-
 int directory_validator(const char* storage_dir) {
     struct stat st;
     if (stat(storage_dir, &st) == -1) {
@@ -35,7 +33,7 @@ int directory_validator(const char* storage_dir) {
 
 int send_registration(int fd, uint32_t port) {
     char msg[MAX_LINE_LEN];
-    int len = snprintf(msg, MAX_LINE_LEN, "REGISTER %u", port);
+    int len = snprintf(msg, MAX_LINE_LEN, "REGISTER %u\n", port);
 
     if (len < 0 || len >= MAX_LINE_LEN) {
         fprintf(stderr, "Errore nella formazione della richiesta\n");
