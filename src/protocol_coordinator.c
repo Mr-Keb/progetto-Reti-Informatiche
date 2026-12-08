@@ -55,41 +55,54 @@ int send_registered(int fd) {
     return 0;
 }
 
-int send_list(int sock_fd) {
-    char buffer[MAX_LINE_LEN];
-    int len = snprintf(buffer, MAX_LINE_LEN, "FILES %u\n", files_in_mem);
+int prepare_list(des_conn* c, size_t size) {
+    c->snd_len = c->snd_off = 0;
+    int ret = snprintf(c->snd_buffer, size, "FILES %u\n", files_in_mem);
 
-    if (len < 0 || len >= MAX_LINE_LEN) {
+    if (ret < 0 || (size_t)ret >= size) {
         fprintf(stderr, "Errore nella formazione del messaggio\n");
-        return -1;
+        return SEND_ERROR;
     }
 
-    int ret = send(sock_fd, buffer, len, 0);
-    if (ret == -1) {
-        perror("send del primo messaggio");
-        return -1;
-    } else if (ret == 0) {
-        fprintf(stderr, "Socket client chiuso prematuramente\n");
-        return -1;
-    }
+    c->snd_len += (size_t)ret;
+    for (size_t i = 0; i < MAX_FILE; i++) {
+        if (!files[i].active) continue;
 
-    for (size_t i = 0; i < files_in_mem; i++) {
-        len = snprintf(buffer, MAX_LINE_LEN, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
-        if (len < 0 || len >= MAX_LINE_LEN) {
+        // formatto in un messaggio unico
+        ret = snprintf(c->snd_buffer + c->snd_off, size - c->snd_len, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
+        if (ret < 0 || (size_t)ret >= size) {
             fprintf(stderr, "Errore nella formazione del messaggio\n");
-            return -1;
+            return SEND_ERROR;
         }
 
-        ret = send(sock_fd, buffer, len, 0);
-        if (ret == -1) {
-            perror("send del primo messaggio");
-            return -1;
-        } else if (ret == 0) {
-            fprintf(stderr, "Socket client chiuso prematuramente\n");
-            return -1;
-        }
+        c->snd_len += (size_t)ret;
     }
 
+    ret = snprintf(c->snd_buffer + c->snd_off, size - c->snd_len, "END\n");
+    if (ret < 0 || (size_t)ret >= size) {
+        fprintf(stderr, "Errore nella formazione del messaggio\n");
+        return SEND_ERROR;
+    }
+
+    return SEND_COMPLETE;
+}
+
+int handle_send (des_conn* c) {
+    int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
+    if (ret == -1) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return SEND_INCOMPLETE;
+        if (errno == EINTR) return SEND_ERROR;
+    } else if (ret == 0) return SEND_CLOSED;
+    else {
+        c->snd_off += (size_t)ret;
+
+        if (c->snd_len == c->snd_off) {
+            c->snd_len = c->snd_off = 0;
+            return SEND_COMPLETE;
+        }
+
+        return SEND_INCOMPLETE;
+    }
     return 0;
 }
 
@@ -179,7 +192,7 @@ int recv_nonblock(des_conn* c, char* buf, size_t size) {
 
     //controllo di avere spazio nel buffer
     if (c->rec_len >= sizeof(c->rec_buffer)) return RECV_ERROR;
-    
+
     //nessun messaggio intero nel buffer, eseguo una recv ed estraggo
     res = recv(c->fd, c->rec_buffer + c->rec_len, sizeof(c->rec_buffer) - c->rec_len, 0);
     if (res == -1) {
@@ -189,5 +202,10 @@ int recv_nonblock(des_conn* c, char* buf, size_t size) {
     } else if (res == 0) return RECV_CLOSED;
 
     c->rec_len += (size_t)res;
+    return extract_message(c, buf, size);
+}
+
+//funzione per il controllo di messaggi non gestiti
+int has_mess(des_conn* c, char* buf, size_t size) {
     return extract_message(c, buf, size);
 }

@@ -24,6 +24,13 @@ typedef enum {
     RECV_CLOSED     = -3
 } recv_errors;
 
+typedef enum {
+    SEND_COMPLETE   = 0,
+    SEND_INCOMPLETE = -1,
+    SEND_ERROR      = -2,
+    SEND_CLOSED     = -3
+} send_errors;
+
 extern stg_des stgs[MAX_STORAGE];           //array di storage che può gestire un coordinatore
 extern uint32_t next_stg_id;
 extern uint32_t stg_in_mem;
@@ -37,9 +44,11 @@ extern des_conn connections[FD_SETSIZE];    //array di connessioni ai socket
 int parse_storage_port(const char*, uint32_t*);
 uint32_t accept_registration(const char*, uint32_t*);
 int send_registered(int);
-int send_list(int);
+int prepare_list(des_conn*, size_t);
+int handle_send(des_conn*);
 int accept_connection(int, struct sockaddr*, socklen_t*);
 void close_connection(des_conn*);
 int recv_nonblock(des_conn*, char*, size_t);
+int has_mess(des_conn*, char*, size_t);
 
 #endif

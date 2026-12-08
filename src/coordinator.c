@@ -59,17 +59,21 @@ int main(int argc, char** argv) {
     }
 
     //descrittori di socket per la select
-    fd_set master;
+    fd_set master_read;
     fd_set read_fds;
+    fd_set master_write;
+    fd_set write_fds;
     //clear delle liste
-    FD_ZERO(&master);
+    FD_ZERO(&master_read);
     FD_ZERO(&read_fds);
+    FD_ZERO(&master_write);
+    FD_ZERO(&write_fds);
 
-    FD_SET(coord_fd, &master);
+    FD_SET(coord_fd, &master_read);
     int max_fd = coord_fd;
 
     while (1) {
-        read_fds = master;
+        read_fds = master_read;
         int ready = select(max_fd + 1, &read_fds, NULL, NULL, NULL);
 
         if (ready == -1) {
@@ -90,7 +94,7 @@ int main(int argc, char** argv) {
                     if (new_fd < 0) break;
 
                     //registro il nuovo file descriptor all'interno del set
-                    FD_SET(new_fd, &master);
+                    FD_SET(new_fd, &master_read);
 
                     //associo il socket ad una connessione
                     connections[new_fd].fd = new_fd;
@@ -102,12 +106,14 @@ int main(int argc, char** argv) {
                 }
             } else {
                 des_conn* c = &connections[i];
-                int ret = recv_nonblock(c, buffer, MAX_LINE_LEN);
-                if (ret == RECV_INCOMPLETE) break;
-                else if (ret == RECV_CLOSED || ret == RECV_ERROR) {
-                    close_connection(c);
-                    FD_CLR(i, &master);
-                    break;
+                if (has_mess(c, buffer, sizeof(buffer)) != RECV_COMPLETE) {
+                    int ret = recv_nonblock(c, buffer, MAX_LINE_LEN);
+                    if (ret == RECV_INCOMPLETE) continue;
+                    else if (ret == RECV_CLOSED || ret == RECV_ERROR) {
+                        close_connection(c);
+                        FD_CLR(i, &master_read);
+                        break;
+                    }
                 }
                 
                 //eseguo azioni in base al comando ricevuto
@@ -120,19 +126,20 @@ int main(int argc, char** argv) {
                         send(i, err_msg, strlen(err_msg) - 1, 0);
                         fprintf(stderr, "Errore nella richiesta di registrazione\n");
                         close_connection(c);
-                        FD_CLR(i, &master);
+                        FD_CLR(i, &master_read);
                     } else {
                         if (stg_in_mem >= MAX_STORAGE) {
                             fprintf(stderr, "Numero massimo di storage registrato\n");
                             close_connection(c);
-                            FD_CLR(i, &master);
+                            FD_CLR(i, &master_read);
+                            break;
                         } 
                         
                         if (send_registered(i) == -1) {
                             next_stg_id--;
                             fprintf(stderr, "Errore nella send della registered\n");
                             close_connection(c);
-                            FD_CLR(i, &master);
+                            FD_CLR(i, &master_read);
                         } else {
                             for (int j = 0; j < MAX_STORAGE; j++) {
                                 if (stgs[j].active) continue;
@@ -167,29 +174,32 @@ int main(int argc, char** argv) {
                     uint32_t err = validate_client(3, buffer);
                     if (err != OK) {
                         const char* err_msg = err_to_str(err);
-                        ret = send(i, err_msg, strlen(err_msg), 0);
+                        int ret = send(i, err_msg, strlen(err_msg), 0);
                         break;
                     }
                     //stampa degli storage presenti con relativi file
                     printf("Richiesta di LIST da un client ricevuta\n");
                     //viene automaticamente validato quando faccio l'estrazione del comando
-                    if (send_list(i) == -1) {
-                        fprintf(stderr, "Errore nell'invio della lista\n");
-                        FD_CLR(i, &master);
+                    int ret = prepare_list(c, MAX_LINE_LEN);
+                    if (ret == SEND_INCOMPLETE) continue;
+                    else if (ret == SEND_ERROR || SEND_CLOSED) {
+                        FD_CLR(i, &master_read);
                         close_connection(c);
                         break;
                     }
-                    printf("Lista inviata con successo\n");
+                    //devo spostare il socket negli scrittori per inviare la lista
+                    /*printf("Lista inviata con successo\n");
                     close_connection(c);
-                    FD_CLR(i, &master);
+                    FD_CLR(i, &master_read); */
                     break;
+                    
                 
                 case CMD_INVALID:
                     const char* err_msg = "ERR BAD_REQUEST";
                     send(i, err_msg, strlen(err_msg), 0);
                     fprintf(stderr, "Comando non valido\n");
                     close_connection(c);
-                    FD_CLR(i, &master);
+                    FD_CLR(i, &master_read);
                     break;
                 }
 

@@ -92,17 +92,21 @@ int main(int argc, char** argv) {
         
         printf("Comando list inviato\n");
 
-        //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-        ret = recv_line(&crd_conn, crd_conn.rec_buffer, MAX_CHUNK_LEN);
-        if (ret == -1) {
-            perror("ricezione dal coordinatore");
-            return EXIT_FAILURE;
-        } else if (ret == 0) {
-            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
-            return EXIT_FAILURE;
+        while (1) {
+            //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
+            ret = recv_line(&crd_conn, crd_conn.rec_buffer, MAX_LINE_LEN - 1);
+            if (ret == -1) {
+                perror("ricezione dal coordinatore");
+                return EXIT_FAILURE;
+            } else if (ret == 0) {
+                fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+                return EXIT_FAILURE;
+            }
+            crd_conn.rec_buffer[ret] = '\0';
+            printf("Ricevuto messaggio %s", crd_conn.rec_buffer);
+
+            if (strcmp(crd_conn.rec_buffer, "END\n") == 0) break;
         }
-        crd_conn.rec_buffer[ret] = '\0';
-        printf("Ricevuto messaggio %s", crd_conn.rec_buffer);
 
         close(clt_fd);
         return 0;
