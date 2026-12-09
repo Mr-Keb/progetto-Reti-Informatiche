@@ -69,8 +69,8 @@ int prepare_list(des_conn* c, size_t size) {
         if (!files[i].active) continue;
 
         // formatto in un messaggio unico
-        ret = snprintf(c->snd_buffer + c->snd_off, size - c->snd_len, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
-        if (ret < 0 || (size_t)ret >= size) {
+        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
+        if (ret < 0 || (size_t)ret >= size - c->snd_len) {
             fprintf(stderr, "Errore nella formazione del messaggio\n");
             return SEND_ERROR;
         }
@@ -78,22 +78,27 @@ int prepare_list(des_conn* c, size_t size) {
         c->snd_len += (size_t)ret;
     }
 
-    ret = snprintf(c->snd_buffer + c->snd_off, size - c->snd_len, "END\n");
+    ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "END\n");
     if (ret < 0 || (size_t)ret >= size) {
         fprintf(stderr, "Errore nella formazione del messaggio\n");
         return SEND_ERROR;
     }
+    c->snd_len += (size_t)ret;
 
     return SEND_COMPLETE;
 }
 
 int handle_send (des_conn* c) {
-    int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
-    if (ret == -1) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) return SEND_INCOMPLETE;
-        if (errno == EINTR) return SEND_ERROR;
-    } else if (ret == 0) return SEND_CLOSED;
-    else {
+    if (c->snd_off >= c->snd_len) return SEND_COMPLETE;
+
+    while (1) {
+        int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
+        if (ret == -1) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return SEND_INCOMPLETE;
+            if (errno == EINTR) continue;
+            return SEND_ERROR;
+        } else if (ret == 0) return SEND_CLOSED;
+        
         c->snd_off += (size_t)ret;
 
         if (c->snd_len == c->snd_off) {
@@ -103,7 +108,6 @@ int handle_send (des_conn* c) {
 
         return SEND_INCOMPLETE;
     }
-    return 0;
 }
 
 int accept_connection(int fd, struct sockaddr* new_addr, socklen_t* new_fd_len) {
@@ -209,3 +213,4 @@ int recv_nonblock(des_conn* c, char* buf, size_t size) {
 int has_mess(des_conn* c, char* buf, size_t size) {
     return extract_message(c, buf, size);
 }
+
