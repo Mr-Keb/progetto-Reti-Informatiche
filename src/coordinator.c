@@ -30,7 +30,6 @@ int main(int argc, char** argv) {
     int coord_fd, new_fd = 0;
     struct sockaddr_in coord_addr, new_addr;
     socklen_t new_fd_len;
-    new_fd_len = sizeof(new_addr);
     char buffer[MAX_LINE_LEN];
 
     coord_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
@@ -88,20 +87,16 @@ int main(int argc, char** argv) {
                 if (i == coord_fd) {
                     //accetto tutte le connessioni in arrivo
                     while (1) {
+                        new_fd_len = sizeof(new_addr);
                         //gestire il caso in cui la connect arriva troncata
                         new_fd = accept_connection(i, (struct sockaddr*) &new_addr, &new_fd_len);
                         //ricevuto EAGAIN o EWOULDBLOCK o errori nel fd, posso uscire dal ciclo
                         if (new_fd < 0) break;
-
+                        
                         //registro il nuovo file descriptor all'interno del set
                         FD_SET(new_fd, &master_read);
-
-                        //associo il socket ad una connessione
-                        connections[new_fd].fd = new_fd;
-                        connections[new_fd].active = 1;
-                        connections[new_fd].rec_len = 0;
-                        connections[new_fd].snd_len = 0;
-                        connections[new_fd].snd_off = 0;
+                        des_conn_init(&connections[new_fd], new_fd);
+                        
                         if (new_fd > max_fd) max_fd = new_fd;   //cambio il massimo in caso
                     }
                 } else {
@@ -112,7 +107,7 @@ int main(int argc, char** argv) {
                         else if (ret == RECV_CLOSED || ret == RECV_ERROR) {
                             close_connection(c);
                             FD_CLR(i, &master_read);
-                            break;
+                            continue;
                         }
                     }
 
@@ -127,15 +122,24 @@ int main(int argc, char** argv) {
                             fprintf(stderr, "Errore nella richiesta di registrazione\n");
                             close_connection(c);
                             FD_CLR(i, &master_read);
+                            continue;
                         } else {
                             // devo spostare nel set di scrittura
                             if (stg_in_mem >= MAX_STORAGE) {
                                 fprintf(stderr, "Numero massimo di storage registrato\n");
                                 close_connection(c);
                                 FD_CLR(i, &master_read);
-                                break;
-                            } 
-
+                                continue;
+                            }
+                            c->is_storage = 1;
+                            c->pending_port = new_port;
+                            int ret = prepare_registered(c,next_stg_id + 1);
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
+                            FD_CLR(i, &master_read);
                             FD_SET(i, &master_write);
                         }
                         break;
@@ -165,10 +169,11 @@ int main(int argc, char** argv) {
                         int ret = prepare_list(c, MAX_LINE_LEN);
                         if (ret == SEND_ERROR) {
                             //chiusura del socket o errore di formattazione
-                            FD_CLR(i, &master_read);
                             close_connection(c);
-                            break;
+                            FD_CLR(i, &master_read);
+                            continue;
                         }
+                        FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;
 
@@ -186,27 +191,41 @@ int main(int argc, char** argv) {
             }
 
             if (FD_ISSET(i, &write_fds)) {
+                des_conn* c = &connections[i];
 
-                // quando devo registrare uno storage faccio
-                if (send_registered(i) == -1) {
-                    next_stg_id--;
-                    fprintf(stderr, "Errore nella send della registered\n");
-                    close_connection(c);
+                //controllo se c'è già qualcosa da mandare su questa connessione e in caso invio
+                int ret = handle_send(c);
+                if (ret == SEND_ERROR || ret == SEND_CLOSED) {
+                    fprintf(stderr, "Errore o socket chiuso prematuramente (send)\n");
                     FD_CLR(i, &master_read);
-                } else {
-                    for (int j = 0; j < MAX_STORAGE; j++) {
-                        if (stgs[j].active) continue;
-                        
-                        //assegno al primo slot non attivo
-                        stgs[j].active = 1;
-                        stgs[j].fd = i;
-                        stgs[j].id = next_stg_id;
-                        stgs[j].port = new_port;
-                        stgs[j].indexes = 0;
-                        stg_in_mem++;
-                        break;
+                    FD_CLR(i, &master_write);
+                    close_connection(c);
+                    continue;
+                } else if (ret == SEND_INCOMPLETE) continue;
+                else {
+                    printf("Invio completato sul socket %d\n", i);
+                    FD_CLR(i, &master_write);
+                    // quando devo registrare uno storage faccio
+                    if (c->is_storage) {
+                        for (int j = 0; j < MAX_STORAGE; j++) {
+                            if (stgs[j].active) continue;
+
+                            //assegno al primo slot non attivo
+                            stgs[j].active = 1;
+                            stgs[j].fd = i;
+                            stgs[j].id = ++next_stg_id;
+                            stgs[j].port = c->pending_port;
+                            stgs[j].indexes = 0;
+                            stg_in_mem++;
+                            break;
+                        }
+                        printf("Registrazione andata a buon fine\n");
+                        FD_SET(i, &master_read);
+                        continue;
+                    } else {
+                        //se fosse un client chiudo la connessione
+                        continue;
                     }
-                    printf("Registrazione andata a buon fine\n");
                 }
             }
 

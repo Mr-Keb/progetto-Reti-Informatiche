@@ -34,25 +34,18 @@ uint32_t accept_registration(const char* buf, uint32_t *port) {
     return OK;
 }
 
-int send_registered(int fd) {
-    char msg[MAX_LINE_LEN];
-    int len = snprintf(msg, MAX_LINE_LEN, "REGISTERED %u\n", ++next_stg_id);
+int prepare_registered(des_conn* c, uint32_t id) {
+    int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "REGISTERED %u\n", id);
 
-    if (len < 0 || len >= MAX_LINE_LEN) {
+    if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
         fprintf(stderr, "Errore nella formazione del messaggio\n");
-        return -1;
+        return SEND_ERROR;
     }
 
-    int ret = send(fd, msg, len, 0);
-    if (ret == -1) {
-        perror("Errore nella send");
-        return -1;
-    } else if (ret == 0) {
-        fprintf(stderr, "Socket dello storage chiuso precocemente\n");
-        return -1;
-    }
+    c->snd_len += (size_t)len;
+    c->snd_off = 0;
 
-    return 0;
+    return SEND_COMPLETE;
 }
 
 int prepare_list(des_conn* c, size_t size) {
@@ -79,11 +72,14 @@ int prepare_list(des_conn* c, size_t size) {
     }
 
     ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "END\n");
-    if (ret < 0 || (size_t)ret >= size) {
+    if (ret < 0 || (size_t)ret >= size - c->snd_len) {
         fprintf(stderr, "Errore nella formazione del messaggio\n");
         return SEND_ERROR;
     }
     c->snd_len += (size_t)ret;
+
+    printf("LIST preparata: %zu byte\n", c->snd_len);
+    printf("%s", c->snd_buffer);
 
     return SEND_COMPLETE;
 }

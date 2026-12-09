@@ -13,6 +13,8 @@ typedef enum {
 typedef struct {
     int fd;
     int active;                         //indica se la connessione è attiva
+    int is_storage;
+    uint32_t pending_port;              //porta da usare in caso fosse storage
 
     //ricezione
     char rec_buffer[MAX_LINE_LEN];      //contiene il messaggio ricevuto
@@ -24,6 +26,7 @@ typedef struct {
     size_t snd_off;                     //offset del buffer di invio
 } des_conn;
 
+void des_conn_init(des_conn*, int);
 ssize_t recv_line(des_conn*, char*, size_t);
 uint32_t validate_client(int, char*);
 uint32_t control_remote_name(const char*);

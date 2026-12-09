@@ -28,6 +28,17 @@ char* err_to_str(uint32_t err) {
     return "UNKNOWN ERROR";
 }
 
+void des_conn_init(des_conn* c, int fd) {
+    //associo il socket ad una connessione
+    c->fd = fd;
+    c->active = 1;
+    c->is_storage = 0;
+    c->pending_port = 0;
+    c->rec_len = 0;
+    c->snd_len = 0;
+    c->snd_off = 0;
+}
+
 //verrà usato da client e storage per attendere i messagi da parte del coordinator e per la comunicazione tra loro
 ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     while (1) {
