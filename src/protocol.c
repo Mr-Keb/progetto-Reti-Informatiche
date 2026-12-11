@@ -70,8 +70,6 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     }
 }
 
-
-
 uint32_t is_valid_name_char(u_char c) {
     return (c >= 'A' && c <= 'Z') ||
            (c >= 'a' && c <= 'z') ||
@@ -82,40 +80,20 @@ uint32_t is_valid_name_char(u_char c) {
 uint32_t control_remote_name(const char* name) {
     size_t len = strlen(name);
 
-    if (strlen(name) < MIN_FILE_NAME || strlen(name) > MAX_FILE_NAME) {
-        return ERR_INVALID_NAME;
-    }
-
-    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
-        return ERR_INVALID_NAME;
-    }
+    if (strlen(name) < MIN_FILE_NAME || strlen(name) > MAX_FILE_NAME) return ERR_INVALID_NAME;
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return ERR_INVALID_NAME;
+    if (strstr(name, "..") == 0) return ERR_INVALID_NAME;
 
     for (size_t i = 0; i < len; i++) {
-        if(!is_valid_name_char((unsigned char) name[i])) {
-            return ERR_INVALID_NAME;
-        }
+        if(!is_valid_name_char((unsigned char) name[i])) return ERR_INVALID_NAME;
     }
 
-    if (len >= 5 && strcmp(name + (len - 5), ".part") == 0) {
-        return ERR_INVALID_NAME;
-    }
+    if (len >= 5 && strcmp(name + (len - 5), ".part") == 0) return ERR_INVALID_NAME;
 
     return OK;
 }
 
-uint32_t validate_client(int n_arg, char* args) {
-    if (n_arg != 3 && n_arg != 5) {
-        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
-        return ERR_BAD_REQUEST;
-    }
 
-    if ((strcmp(args, "put") || n_arg != 5) && (strcmp(args, "get") || n_arg != 5) && (strcmp(args, "list") || n_arg != 3)) {
-        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
-        return ERR_BAD_REQUEST;
-    }
-
-    return OK;
-}
 
 //invia tutto il file in chunk da 4KB
 int send_file(des_conn* s, const char* path, ssize_t size) {
@@ -137,7 +115,7 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
         return ERR_INVALID_SIZE;
     }
 
-    char buffer[MAX_LINE_LEN];
+    char buffer[MAX_CHUNK_LEN];
     size_t total_sent = 0;
     while (total_sent < (size_t)size) {
         size_t to_read = MAX_CHUNK_LEN;
@@ -173,7 +151,7 @@ cmd_type get_command_type(const char* buf) {
     if (strncmp(buf, "STORED", 6) == 0) return CMD_STORED;
     if (strncmp(buf, "GET", 3) == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
     if (strncmp(buf, "PUT", 3) == 0 || strncmp(buf, "put", 3) == 0) return CMD_PUT;
-    if (strncmp(buf, "list", 4) == 0) return CMD_LIST;
+    if (strncmp(buf, "LIST", 4) == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
 
     return CMD_INVALID;
 }

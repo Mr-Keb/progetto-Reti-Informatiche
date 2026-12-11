@@ -1,6 +1,7 @@
 #ifndef PROTOCOL_CLIENT_H
 #define PROTOCOL_CLIENT_H
 
-int send_cmd_list(des_conn*, char*, size_t);
+uint32_t validate_client(int, char*);
+int send_cmd(des_conn*, char*, size_t);
 
 #endif

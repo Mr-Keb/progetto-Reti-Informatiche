@@ -22,6 +22,20 @@ uint32_t files_in_mem = 0;
 
 des_conn connections[FD_SETSIZE] = {0};
 
+uint32_t validate_client(int n_arg, char* args) {
+    if (n_arg != 3 && n_arg != 5) {
+        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
+        return ERR_BAD_REQUEST;
+    }
+
+    if ((strcmp(args, "PUT") || n_arg != 5) && (strcmp(args, "GET") || n_arg != 5) && (strcmp(args, "LIST") || n_arg != 3)) {
+        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
+        return ERR_BAD_REQUEST;
+    }
+
+    return OK;
+}
+
 int parse_storage_port(const char* buf, uint32_t* port) {
     if (sscanf(buf, "%u", port) != 1) return -1;
     if (*port < 1 || *port > 65535) return -1;

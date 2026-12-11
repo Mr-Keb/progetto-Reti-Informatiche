@@ -32,9 +32,9 @@ int main(int argc, char** argv) {
     }
 
     uint16_t coord_port = atoi(argv[1]);
-    int clt_fd, strg_fd;
+    int clt_fd;
     struct sockaddr_in coord_addr, strg_addr;
-    char* buffer[MAX_LINE_LEN];
+    char buffer[MAX_LINE_LEN];
 
     clt_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (clt_fd == -1) {
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
 
     case CMD_LIST:
         //invio il comando al coordinatore
-        int ret = send_cmd_list(&crd_conn, argv[2], strlen(argv[2]));
+        int ret = send_cmd(&crd_conn, "LIST", strlen("LIST"));
         if (ret == -1) return EXIT_FAILURE;
         
         printf("Comando list inviato\n");
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
                 fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
                 return EXIT_FAILURE;
             }
-            crd_conn.rec_buffer[ret] = '\0';
+            buffer[ret] = '\0';
             printf("%s", buffer);
 
             if (strcmp(buffer, "END\n") == 0) break;
@@ -115,6 +115,4 @@ int main(int argc, char** argv) {
         close(clt_fd);
         return EXIT_FAILURE;
     }
-
-    return 0;
 }

@@ -41,6 +41,7 @@ extern uint32_t files_in_mem;
 //indicizzato per fd di socket
 extern des_conn connections[FD_SETSIZE];    //array di connessioni ai socket
 
+uint32_t validate_client(int, char*);
 int parse_storage_port(const char*, uint32_t*);
 uint32_t accept_registration(const char*, uint32_t*);
 int prepare_registered(des_conn*, uint32_t);

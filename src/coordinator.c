@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
                         uint32_t reg = accept_registration(buffer, &new_port);
                         if (reg != OK) {
                             const char* err_msg = err_to_str(reg);
-                            send(i, err_msg, strlen(err_msg) - 1, 0);
+                            send(i, err_msg, strlen(err_msg), 0);
                             fprintf(stderr, "Errore nella richiesta di registrazione\n");
                             close_connection(c);
                             FD_CLR(i, &master_read);
@@ -160,8 +160,11 @@ int main(int argc, char** argv) {
                         uint32_t err = validate_client(3, buffer);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
-                            int ret = send(i, err_msg, strlen(err_msg), 0);
-                            break;
+                            send(i, err_msg, strlen(err_msg), 0);
+                            fprintf(stderr, "Errore nella richiesta di list\n");
+                            close_connection(c);
+                            FD_CLR(i, &master_read);
+                            continue;
                         }
                         //stampa degli storage presenti con relativi file
                         printf("Richiesta di LIST da un client ricevuta\n");
@@ -227,10 +230,7 @@ int main(int argc, char** argv) {
                     continue;
                 }
             }
-
         }
-
-
     }
 
     return 0;

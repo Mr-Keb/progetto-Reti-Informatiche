@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
+#include <errno.h>
 #include "const.h"
 #include "protocol.h"
 #include "protocol_storage.h"
@@ -29,14 +30,15 @@ int main(int argc, char** argv) {
     
     
     //lo storage fa da client nella connessione con il coordinator e fa da server nelle connessioni con i client
-    int coord_fd, stg_lstn_fd, stg_crd_fd, clt_fd;
-    struct sockaddr_in coord_addr, stg_addr, clt_addr;
-    socklen_t clt_len;
+    int stg_lstn_fd, stg_crd_fd;
+    struct sockaddr_in coord_addr, stg_addr;
     uint32_t coord_port = atoi(argv[1]);
     uint32_t stg_port = atoi(argv[2]);
 
-    //buffer usato per la comunicazione con il coordinator, riceve sempre e solo messaggi corti ACK/REGISTERED
+    //buffer per la comunicazione con il coordinator
     char crd_buffer[MAX_LINE_LEN];
+    //buffer per la comunicazione con i client
+    char clt_buffer[MAX_LINE_LEN];
 
     //socket di ascolto
     stg_lstn_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -74,7 +76,7 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    //connessione allo storage
+    //connessione al coordinatore
     stg_crd_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (stg_crd_fd == -1) {
         perror("coord socket");
@@ -88,10 +90,6 @@ int main(int argc, char** argv) {
     }
     printf("Connessione al coordinator riuscita!\n");
 
-    des_conn crd_conn;
-    crd_conn.fd = stg_crd_fd;
-    crd_conn.rec_len = 0;
-
     //invio del messaggio di registrazione al coordinatore
     if (send_registration(stg_crd_fd, stg_port) == -1) {
         return EXIT_FAILURE;
@@ -99,8 +97,12 @@ int main(int argc, char** argv) {
 
     printf("Register inviato correttamente!\n");
 
+    des_conn c_crd, c_clt;
+    des_conn_init(&c_crd, stg_crd_fd);
+    des_conn_init(&c_clt, stg_lstn_fd);
+
     //attendo l'invio di REGISTERED da parte del coordinator
-    int ret = recv_line(&crd_conn, crd_buffer, sizeof(crd_buffer) - 1);
+    int ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer) - 1);
     if (ret == -1) {
         perror("Errore nella recv di registrazione");
         return EXIT_FAILURE;
@@ -118,16 +120,47 @@ int main(int argc, char** argv) {
     printf("Registrazione al coordinator avvenuta con successo: %s\n", crd_buffer);
 
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
-    while (1) {
+    //mentre monitoro la connessione con il coordinator in caso divesse chiudersi prematuramente
+    fd_set read_fds;
+    fd_set master_fds;
 
-        clt_len = sizeof(clt_addr);
-        clt_fd = accept(stg_lstn_fd, (struct sockaddr*) &clt_addr, &clt_len);
-        if (clt_fd < 0) {
-            perror("accept del client");
+    FD_ZERO(&master_fds);
+    FD_SET(stg_lstn_fd, &master_fds);
+    FD_SET(stg_crd_fd, &master_fds);
+
+    int max_fd = (stg_lstn_fd > stg_crd_fd) ? stg_lstn_fd : stg_crd_fd;
+    
+    while (1) {
+        read_fds = master_fds;
+        int ready = select(max_fd + 1, &read_fds, NULL, NULL, NULL);
+
+        if (ready == -1) {
+            if (errno == EINTR) continue;
+            perror("select");
+            break;
+        }
+        //eseguo le operazioni di monitoraggio sulla connessione con il coordinatore
+        if (FD_ISSET(stg_crd_fd, &read_fds)) {
+            int ret = recv_line(&c_crd, clt_buffer, MAX_LINE_LEN - 1);
+            if (ret == -1) {
+                if (errno == EAGAIN || errno == EINTR || errno == EWOULDBLOCK) continue;
+                perror("connessione con coordinatore");
+                break;
+            } else if (ret == 0) {
+                fprintf(stderr, "connessione con il coordinatore chiusa\n");
+                break;
+            }
+
+            //gestione di eventuali altri messaggi da e per il coordinatore
         }
 
-        printf("Client accettato con successo\n");
+        //svolgo operazioni di gestione e accettazione dei client
+        if (FD_ISSET(stg_lstn_fd, &read_fds)) {
+
+        }
     }
 
-    return 0;
+    close(stg_lstn_fd);
+    close(stg_crd_fd);
+    return EXIT_FAILURE;
 }
