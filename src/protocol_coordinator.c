@@ -77,10 +77,6 @@ int prepare_list(des_conn* c, size_t size) {
         return SEND_ERROR;
     }
     c->snd_len += (size_t)ret;
-
-    printf("LIST preparata: %zu byte\n", c->snd_len);
-    printf("%s", c->snd_buffer);
-
     return SEND_COMPLETE;
 }
 

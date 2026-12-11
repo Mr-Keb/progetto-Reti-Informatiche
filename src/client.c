@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
     uint16_t coord_port = atoi(argv[1]);
     int clt_fd, strg_fd;
     struct sockaddr_in coord_addr, strg_addr;
+    char* buffer[MAX_LINE_LEN];
 
     clt_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (clt_fd == -1) {
@@ -69,8 +70,7 @@ int main(int argc, char** argv) {
 
     //inizializzo la connessione tramite il descrittore
     des_conn crd_conn;
-    crd_conn.fd = clt_fd;
-    crd_conn.rec_len = 0;
+    des_conn_init(&crd_conn, clt_fd);
 
     //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
     switch (get_command_type(argv[2]))
@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
 
         while (1) {
             //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-            ret = recv_line(&crd_conn, crd_conn.rec_buffer, MAX_LINE_LEN - 1);
+            ret = recv_line(&crd_conn, buffer, MAX_LINE_LEN - 1);
             if (ret == -1) {
                 perror("ricezione dal coordinatore");
                 return EXIT_FAILURE;
@@ -103,13 +103,13 @@ int main(int argc, char** argv) {
                 return EXIT_FAILURE;
             }
             crd_conn.rec_buffer[ret] = '\0';
-            printf("Ricevuto messaggio %s", crd_conn.rec_buffer);
+            printf("%s", buffer);
 
-            if (strcmp(crd_conn.rec_buffer, "END\n") == 0) break;
+            if (strcmp(buffer, "END\n") == 0) break;
         }
 
         close(clt_fd);
-        return 0;
+        return EXIT_SUCCESS;
     
     default:
         close(clt_fd);

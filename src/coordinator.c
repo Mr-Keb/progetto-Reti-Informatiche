@@ -221,11 +221,10 @@ int main(int argc, char** argv) {
                         }
                         printf("Registrazione andata a buon fine\n");
                         FD_SET(i, &master_read);
-                        continue;
                     } else {
-                        //se fosse un client chiudo la connessione
-                        continue;
+                        close_connection(c);
                     }
+                    continue;
                 }
             }
 
