@@ -188,6 +188,9 @@ int main(int argc, char** argv) {
                         close_connection(c);
                         FD_CLR(i, &master_read);
                         break;
+
+                    default:
+                        break;
                     }
                 }
 
@@ -206,7 +209,6 @@ int main(int argc, char** argv) {
                     continue;
                 } else if (ret == SEND_INCOMPLETE) continue;
                 else {
-                    printf("Invio completato sul socket %d\n", i);
                     FD_CLR(i, &master_write);
                     // quando devo registrare uno storage faccio
                     if (c->is_storage) {

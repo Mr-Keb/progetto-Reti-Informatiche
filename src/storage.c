@@ -92,12 +92,10 @@ int main(int argc, char** argv) {
     if (send_registration(stg_crd_fd, stg_port) == -1) {
         return EXIT_FAILURE;
     }
-
     printf("Register inviato correttamente!\n");
 
-    des_conn c_crd, c_clt;
+    des_conn c_crd;
     des_conn_init(&c_crd, stg_crd_fd);
-    des_conn_init(&c_clt, stg_lstn_fd);
 
     //attendo l'invio di REGISTERED da parte del coordinator
     int ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer) - 1);
@@ -154,9 +152,33 @@ int main(int argc, char** argv) {
 
         //svolgo operazioni di gestione e accettazione dei client
         if (FD_ISSET(stg_lstn_fd, &read_fds)) {
+            //dichiaro le variabili che userò per la connessione
+            int new_fd, ret;
+            char buf[MAX_LINE_LEN];
             struct sockaddr_in new_addr;
             socklen_t new_len = sizeof(new_addr);
-            int new_fd = accept(stg_lstn_fd, (struct sockaddr*) &new_addr, new_len);
+            des_conn c_clt;
+
+            //accettazione dei client
+            new_fd = accept(stg_lstn_fd, (struct sockaddr*) &new_addr, &new_len);
+            des_conn_init(&c_clt, new_fd);
+            
+            //ricevo il primo messaggio del client
+            ret = recv_line(&c_clt, buf, sizeof(buf));
+
+            //valido il messaggio, lo spezzo nei vari frammenti
+            switch (get_command_type(buf)) {
+            case CMD_UPLOAD:
+                /* code */
+                break;
+            
+            case CMD_DOWNLOAD:
+                
+                break;
+            
+            default:
+                break;
+            }
         }
     }
 

@@ -150,6 +150,8 @@ cmd_type get_command_type(const char* buf) {
     if (strncmp(buf, "GET", 3) == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
     if (strncmp(buf, "PUT", 3) == 0 || strncmp(buf, "put", 3) == 0) return CMD_PUT;
     if (strncmp(buf, "LIST", 4) == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
+    if (strncmp(buf, "UPLOAD", 6) == 0) return CMD_UPLOAD;
+    if (strncmp(buf, "DOWNLOAD", 8) == 0) return CMD_DOWNLOAD;
 
     return CMD_INVALID;
 }

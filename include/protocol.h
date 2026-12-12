@@ -7,6 +7,8 @@ typedef enum {
     CMD_PUT,
     CMD_GET,
     CMD_LIST,
+    CMD_UPLOAD,
+    CMD_DOWNLOAD,
     CMD_INVALID
 } cmd_type;
 

@@ -41,7 +41,7 @@ int send_registration(int fd, uint32_t port) {
     }
 
     size_t sent = 0;
-    while (sent < len) {
+    while (sent < (size_t)len) {
         int ret = send(fd, msg + sent, len - sent, 0);
         if (ret == -1) {
             perror("Send della registrazione");
@@ -90,4 +90,18 @@ int validate_registration(const char* buf) {
     }
 
     return 0;
+}
+
+uint32_t validate_client(int n_arg, char* args) {
+    if (n_arg != 2 && n_arg != 3) {
+        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
+        return ERR_BAD_REQUEST;
+    }
+
+    if ((strcmp(args, "DOWNLOAD") || n_arg != 2) && (strcmp(args, "UPLOAD") || n_arg != 3)) {
+        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
+        return ERR_BAD_REQUEST;
+    }
+
+    return OK;
 }
