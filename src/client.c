@@ -25,7 +25,7 @@ void invalid_use(char* arg) {
 }
 
 int main(int argc, char** argv) {
-    uint32_t err = validate_client(argc, argv[2]);
+    uint32_t err = validate_client(argc, argv);
     if (err != OK) {
         invalid_use(argv[0]);
         return EXIT_FAILURE;

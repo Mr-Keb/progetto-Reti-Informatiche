@@ -205,11 +205,10 @@ int main(int argc, char** argv) {
 
                     
                     case CMD_INVALID:
-                        const char* err_msg = "ERR BAD_REQUEST";
-                        send(i, err_msg, strlen(err_msg), 0);
-                        fprintf(stderr, "Comando non valido\n");
-                        close_connection(c);
+                        const char* err_msg = "ERR BAD_REQUEST\n";
+                        strcpy(c->snd_buffer, err_msg);
                         FD_CLR(i, &master_read);
+                        FD_SET(i, &master_write);
                         break;
 
                     default:
@@ -239,6 +238,7 @@ int main(int argc, char** argv) {
                     if (strncmp(copy, "ERR", 3) == 0) {
                         close_connection(c);
                         FD_CLR(i, &master_read);
+                        continue;
                     }
                     // quando devo registrare uno storage faccio
                     if (c->is_storage) {

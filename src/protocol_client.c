@@ -11,13 +11,13 @@
 #include "protocol.h"
 #include "protocol_client.h"
 
-uint32_t validate_client(int n_arg, char* args) {
+uint32_t validate_client(int n_arg, char** args) {
     if (n_arg != 3 && n_arg != 5) {
         fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
         return ERR_BAD_REQUEST;
     }
 
-    if ((strcmp(args, "put") || n_arg != 5) && (strcmp(args, "get") || n_arg != 5) && (strcmp(args, "list") || n_arg != 3)) {
+    if ((strcmp(args[2], "put") || n_arg != 5) && (strcmp(args[2], "get") || n_arg != 5) && (strcmp(args[2], "list") || n_arg != 3)) {
         fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
         return ERR_BAD_REQUEST;
     }
