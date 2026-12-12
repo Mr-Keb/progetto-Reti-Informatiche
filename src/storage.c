@@ -24,10 +24,8 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    
     //controllo che il path sia utilizzabile
     if (directory_validator(argv[3]) == -1) return EXIT_FAILURE;
-    
     
     //lo storage fa da client nella connessione con il coordinator e fa da server nelle connessioni con i client
     int stg_lstn_fd, stg_crd_fd;
@@ -156,7 +154,9 @@ int main(int argc, char** argv) {
 
         //svolgo operazioni di gestione e accettazione dei client
         if (FD_ISSET(stg_lstn_fd, &read_fds)) {
-
+            struct sockaddr_in new_addr;
+            socklen_t new_len = sizeof(new_addr);
+            int new_fd = accept(stg_lstn_fd, (struct sockaddr*) &new_addr, new_len);
         }
     }
 

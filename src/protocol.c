@@ -93,8 +93,6 @@ uint32_t control_remote_name(const char* name) {
     return OK;
 }
 
-
-
 //invia tutto il file in chunk da 4KB
 int send_file(des_conn* s, const char* path, ssize_t size) {
     if (!s || s->fd < 0) return ERR_IO;

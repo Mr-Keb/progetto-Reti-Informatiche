@@ -40,13 +40,18 @@ int send_registration(int fd, uint32_t port) {
         return -1;
     }
 
-    int ret = send(fd, msg, len, 0);
-    if (ret == -1) {
-        perror("Send della registrazione");
-        return -1;
-    } else if (ret == 0) {
-        fprintf(stderr, "Socket del coordinator chiuso precocemente\n");
-        return -1;
+    size_t sent = 0;
+    while (sent < len) {
+        int ret = send(fd, msg + sent, len - sent, 0);
+        if (ret == -1) {
+            perror("Send della registrazione");
+            return -1;
+        } else if (ret == 0) {
+            fprintf(stderr, "Socket del coordinator chiuso precocemente\n");
+            return -1;
+        }
+
+        sent += (size_t)ret;
     }
     
     return 0;
