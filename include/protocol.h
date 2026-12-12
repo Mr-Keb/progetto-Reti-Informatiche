@@ -16,6 +16,7 @@ typedef struct {
     int fd;
     int active;                         //indica se la connessione è attiva
     int is_storage;
+    int in_mem;                         //indica se uno storage è già in memoria
     uint32_t pending_port;              //porta da usare in caso fosse storage
 
     //ricezione
@@ -34,7 +35,7 @@ uint32_t control_remote_name(const char*);
 uint32_t is_valid_name_char(u_char);
 char* err_to_str(uint32_t);
 int send_file(des_conn*, const char*, ssize_t);
-int split_message(const char*, char**);
+int split_message(char*, char**);
 cmd_type get_command_type(const char*);
 
 #endif

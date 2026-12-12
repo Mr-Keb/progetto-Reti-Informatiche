@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
 
                     char* tokens[MAX_ARGS];
                     int ret = split_message(buffer, tokens);
-                    if (ret == -1) {
+                    if (ret <= 0) {
                         fprintf(stderr, "Errore di tokenizzazione\n");
                         continue;
                     }
@@ -124,11 +124,20 @@ int main(int argc, char** argv) {
                         printf("Register ricevuta: %s\n", buffer);
                         uint32_t reg = accept_registration(buffer, &new_port);
                         if (reg != OK) {
-                            const char* err_msg = err_to_str(reg);
-                            send(i, err_msg, strlen(err_msg), 0);
+                            char* err_msg = err_to_str(reg);
+                            
+                            //inserisco il messaggio di errore nel buffer della connessione
+                            int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "%s\n", err_msg);
+                            c->snd_off = 0;
+                            if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
+                                close_connection(c);
+                                continue;
+                            }
+                            c->snd_len = len;
+                            
                             fprintf(stderr, "Errore nella richiesta di registrazione\n");
-                            close_connection(c);
                             FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
                             continue;
                         } else {
                             // devo spostare nel set di scrittura
@@ -167,10 +176,19 @@ int main(int argc, char** argv) {
                         uint32_t err = validate_client(3, buffer);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
-                            send(i, err_msg, strlen(err_msg), 0);
+
+                            //formulo messaggio di errore
+                            int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "%s\n", err_msg);
+                            c->snd_off = 0;
+                            if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
+                                close_connection(c);
+                                continue;
+                            }
+                            c->snd_len = len;
+
                             fprintf(stderr, "Errore nella richiesta di list\n");
-                            close_connection(c);
                             FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
                             continue;
                         }
                         //stampa degli storage presenti con relativi file
@@ -205,6 +223,8 @@ int main(int argc, char** argv) {
 
             if (FD_ISSET(i, &write_fds)) {
                 des_conn* c = &connections[i];
+                char copy[MAX_LINE_LEN];
+                stpcpy(copy, c->snd_buffer);
 
                 //controllo se c'è già qualcosa da mandare su questa connessione e in caso invio
                 int ret = handle_send(c);
@@ -219,20 +239,29 @@ int main(int argc, char** argv) {
                     FD_CLR(i, &master_write);
                     // quando devo registrare uno storage faccio
                     if (c->is_storage) {
-                        for (int j = 0; j < MAX_STORAGE; j++) {
-                            if (stgs[j].active) continue;
+                        if (!c->in_mem) {
+                            for (int j = 0; j < MAX_STORAGE; j++) {
+                                if (stgs[j].active) continue;
 
-                            //assegno al primo slot non attivo
-                            stgs[j].active = 1;
-                            stgs[j].fd = i;
-                            stgs[j].id = ++next_stg_id;
-                            stgs[j].port = c->pending_port;
-                            stgs[j].indexes = 0;
-                            stg_in_mem++;
-                            break;
+                                //assegno al primo slot non attivo
+                                stgs[j].active = 1;
+                                stgs[j].fd = i;
+                                stgs[j].id = ++next_stg_id;
+                                stgs[j].port = c->pending_port;
+                                stgs[j].indexes = 0;
+                                stg_in_mem++;
+
+                                //notifico inserimento in memoria
+                                c->in_mem = 1;
+                                break;
+                            }
+                            printf("Registrazione andata a buon fine\n");
+                            FD_SET(i, &master_read);
                         }
-                        printf("Registrazione andata a buon fine\n");
-                        FD_SET(i, &master_read);
+                        if (strncmp(copy, "ERR", 3) == 0) {
+                            close_connection(c);
+                            FD_CLR(i, &master_read);
+                        }
                     } else {
                         close_connection(c);
                     }

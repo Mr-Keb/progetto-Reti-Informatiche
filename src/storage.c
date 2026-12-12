@@ -110,10 +110,10 @@ int main(int argc, char** argv) {
     //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
     crd_buffer[ret] = '\0';
     if (validate_registration(crd_buffer) != 0) {
-        fprintf(stderr, "Errore nella registrazione al coordinatore: %s\n", crd_buffer);
+        fprintf(stderr, "Errore nella registrazione al coordinatore: %s", crd_buffer);
         return EXIT_FAILURE;
     }
-    printf("Registrazione al coordinator avvenuta con successo: %s\n", crd_buffer);
+    printf("Registrazione al coordinator avvenuta con successo: %s", crd_buffer);
 
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
     //mentre monitoro la connessione con il coordinator in caso divesse chiudersi prematuramente
@@ -175,12 +175,13 @@ int main(int argc, char** argv) {
                 continue;
             } else if (ret == 0) {
                 fprintf(stderr, "socket del client chiuso prematuramente\n");
+                close(new_fd);
                 continue;
             }
 
             //frammento il messaggio e valido
             ret = split_message(buf, tokens);
-            if (ret < 0) {
+            if (ret <= 0) {
                 fprintf(stderr, "Errore nel parsing del messaggio\n");
                 close(new_fd);
                 continue;
@@ -193,11 +194,8 @@ int main(int argc, char** argv) {
                 if (ret == -1) {
                     perror("send");
                     close(new_fd);
-                    continue;
-                } else if (ret == 0) {
-                    fprintf(stderr, "socket client chiuso prematuramente\n");
-                    continue;
-                }
+                } else if (ret == 0) fprintf(stderr, "socket client chiuso prematuramente\n");
+                continue;
             }
 
             //eseguo cose diverse in base al comando ricevuto

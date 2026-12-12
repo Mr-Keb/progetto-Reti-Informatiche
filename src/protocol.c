@@ -34,6 +34,7 @@ void des_conn_init(des_conn* c, int fd) {
     c->active = 1;
     c->is_storage = 0;
     c->pending_port = 0;
+    c->in_mem = 0;
     c->rec_len = 0;
     c->snd_len = 0;
     c->snd_off = 0;
@@ -144,13 +145,11 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
     return OK;
 }
 
-int split_message(const char* buf, char** args) {
+int split_message(char* buf, char** args) {
     int argc = 0;
     char* saveptr;
-    char mess[MAX_LINE_LEN];
-
-    strcpy(mess, buf);
-    char* token = strtok_r(mess, " \n", &saveptr);
+    
+    char* token = strtok_r(buf, " \n", &saveptr);
 
     while (token != NULL) {
         if (argc >= MAX_ARGS) return -1;
