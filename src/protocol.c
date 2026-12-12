@@ -14,15 +14,15 @@
 
 char* err_to_str(uint32_t err) {
     switch (err) {
-        case OK:                return "OK";
-        case ERR_BAD_REQUEST:   return "ERR BAD_REQUEST";
-        case ERR_INVALID_NAME:  return "ERR INVALID_NAME";
-        case ERR_INVALID_SIZE:  return "ERR INVALID_SIZE";
-        case ERR_INVALID_PORT:  return "ERR INVALID_PORT";
-        case ERR_NO_STORAGE:    return "ERR NO_STORAGE";
-        case ERR_FILE_EXISTS:   return "ERR FILE_EXISTS";
-        case ERR_NOT_FOUND:     return "ERR NOT_FOUND";
-        case ERR_IO:            return "ERR IO";
+        case OK:                return "OK\n";
+        case ERR_BAD_REQUEST:   return "ERR BAD_REQUEST\n";
+        case ERR_INVALID_NAME:  return "ERR INVALID_NAME\n";
+        case ERR_INVALID_SIZE:  return "ERR INVALID_SIZE\n";
+        case ERR_INVALID_PORT:  return "ERR INVALID_PORT\n";
+        case ERR_NO_STORAGE:    return "ERR NO_STORAGE\n";
+        case ERR_FILE_EXISTS:   return "ERR FILE_EXISTS\n";
+        case ERR_NOT_FOUND:     return "ERR NOT_FOUND\n";
+        case ERR_IO:            return "ERR IO\n";
     }
 
     return "UNKNOWN ERROR";
@@ -71,6 +71,21 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     }
 }
 
+ssize_t send_all(des_conn* c) {
+    while (c->snd_off < c->snd_len) {
+        int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
+        if (ret == -1) {
+            if (errno == EINTR) continue;
+            return -1;
+        } else if (ret == 0) return -1;
+        
+        c->snd_off += (size_t)ret;
+    }
+
+    c->snd_off = c->snd_len = 0;
+    return 0;
+}
+
 uint32_t is_valid_name_char(u_char c) {
     return (c >= 'A' && c <= 'Z') ||
            (c >= 'a' && c <= 'z') ||
@@ -93,6 +108,8 @@ uint32_t control_remote_name(const char* name) {
 
     return OK;
 }
+
+
 
 //invia tutto il file in chunk da 4KB
 int send_file(des_conn* s, const char* path, ssize_t size) {

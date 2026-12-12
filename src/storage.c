@@ -189,12 +189,13 @@ int main(int argc, char** argv) {
 
             uint32_t err = validate_client(ret, tokens[0]);
             if (err != OK) {
-                const char* err_mess = err_to_str(err);
-                ret = send(new_fd, err_mess, strlen(err_mess), 0);
-                if (ret == -1) {
-                    perror("send");
-                    close(new_fd);
-                } else if (ret == 0) fprintf(stderr, "socket client chiuso prematuramente\n");
+                char* err_mess = err_to_str(err);
+                strcpy(c_clt.snd_buffer, err_mess);
+                c_clt.snd_len = strlen(c_clt.snd_buffer);
+                c_clt.snd_off = 0;
+                ret = send_all(&c_clt);
+                if (ret == -1) perror("send");
+                close(new_fd);
                 continue;
             }
 

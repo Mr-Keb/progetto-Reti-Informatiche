@@ -43,7 +43,7 @@ int parse_storage_port(const char* buf, uint32_t* port) {
 }
 
 uint32_t accept_registration(const char* buf, uint32_t *port) {
-    if (strncmp(buf, "REGISTER", 8) != 0) return ERR_BAD_REQUEST;
+    if (strncmp(buf, "REGISTER ", 9) != 0) return ERR_BAD_REQUEST;
     if (parse_storage_port(buf + 9, port) != 0) return ERR_INVALID_PORT;
     return OK;
 }

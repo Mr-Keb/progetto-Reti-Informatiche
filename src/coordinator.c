@@ -112,7 +112,9 @@ int main(int argc, char** argv) {
                     }
 
                     char* tokens[MAX_ARGS];
-                    int ret = split_message(buffer, tokens);
+                    char copy[MAX_LINE_LEN];
+                    strcpy(copy, buffer);
+                    int ret = split_message(copy, tokens);
                     if (ret <= 0) {
                         fprintf(stderr, "Errore di tokenizzazione\n");
                         continue;
@@ -127,13 +129,9 @@ int main(int argc, char** argv) {
                             char* err_msg = err_to_str(reg);
                             
                             //inserisco il messaggio di errore nel buffer della connessione
-                            int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "%s\n", err_msg);
+                            strcpy(c->snd_buffer, err_msg);
                             c->snd_off = 0;
-                            if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
-                                close_connection(c);
-                                continue;
-                            }
-                            c->snd_len = len;
+                            c->snd_len = strlen(c->snd_buffer);
                             
                             fprintf(stderr, "Errore nella richiesta di registrazione\n");
                             FD_CLR(i, &master_read);
@@ -237,6 +235,11 @@ int main(int argc, char** argv) {
                 } else if (ret == SEND_INCOMPLETE) continue;
                 else {
                     FD_CLR(i, &master_write);
+                    //se ho errore chiudo tutto
+                    if (strncmp(copy, "ERR", 3) == 0) {
+                        close_connection(c);
+                        FD_CLR(i, &master_read);
+                    }
                     // quando devo registrare uno storage faccio
                     if (c->is_storage) {
                         if (!c->in_mem) {
@@ -257,10 +260,6 @@ int main(int argc, char** argv) {
                             }
                             printf("Registrazione andata a buon fine\n");
                             FD_SET(i, &master_read);
-                        }
-                        if (strncmp(copy, "ERR", 3) == 0) {
-                            close_connection(c);
-                            FD_CLR(i, &master_read);
                         }
                     } else {
                         close_connection(c);

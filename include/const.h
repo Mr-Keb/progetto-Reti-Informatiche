@@ -18,7 +18,7 @@
 #define MAX_STORAGE         16
 #define MAX_FILE            1024
 
-#define VALID_CHARS         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
+#define VALID_CHARS         "[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]+"
 
 #define OK                  0
 #define ERR_BAD_REQUEST     1
