@@ -82,7 +82,7 @@ uint32_t control_remote_name(const char* name) {
 
     if (strlen(name) < MIN_FILE_NAME || strlen(name) > MAX_FILE_NAME) return ERR_INVALID_NAME;
     if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return ERR_INVALID_NAME;
-    if (strstr(name, "..") == 0) return ERR_INVALID_NAME;
+    if (strstr(name, "..") != NULL) return ERR_INVALID_NAME;
 
     for (size_t i = 0; i < len; i++) {
         if(!is_valid_name_char((unsigned char) name[i])) return ERR_INVALID_NAME;
@@ -142,6 +142,24 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
 
     close(file_fd);
     return OK;
+}
+
+int split_message(const char* buf, char** args) {
+    int argc = 0;
+    char* saveptr;
+    char mess[MAX_LINE_LEN];
+
+    strcpy(mess, buf);
+    char* token = strtok_r(mess, " \n", &saveptr);
+
+    while (token != NULL) {
+        if (argc >= MAX_ARGS) return -1;
+
+        args[argc++] = token;
+        token = strtok_r(NULL, " \n", &saveptr);
+    }
+
+    return argc;
 }
 
 cmd_type get_command_type(const char* buf) {

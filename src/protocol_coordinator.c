@@ -219,4 +219,3 @@ int recv_nonblock(des_conn* c, char* buf, size_t size) {
 int has_mess(des_conn* c, char* buf, size_t size) {
     return extract_message(c, buf, size);
 }
-

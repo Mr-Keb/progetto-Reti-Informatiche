@@ -139,11 +139,10 @@ int main(int argc, char** argv) {
         if (FD_ISSET(stg_crd_fd, &read_fds)) {
             int ret = recv_line(&c_crd, clt_buffer, MAX_LINE_LEN - 1);
             if (ret == -1) {
-                if (errno == EAGAIN || errno == EINTR || errno == EWOULDBLOCK) continue;
-                perror("connessione con coordinatore");
-                break;
+                perror("recv");
+                continue;
             } else if (ret == 0) {
-                fprintf(stderr, "connessione con il coordinatore chiusa\n");
+                fprintf(stderr, "socket del coordinatore chiuso prematuramente\n");
                 break;
             }
 
@@ -155,21 +154,56 @@ int main(int argc, char** argv) {
             //dichiaro le variabili che userò per la connessione
             int new_fd, ret;
             char buf[MAX_LINE_LEN];
+            char* tokens[MAX_ARGS];
             struct sockaddr_in new_addr;
             socklen_t new_len = sizeof(new_addr);
             des_conn c_clt;
 
             //accettazione dei client
             new_fd = accept(stg_lstn_fd, (struct sockaddr*) &new_addr, &new_len);
+            if (new_fd == -1) {
+                perror("accept");
+                continue;
+            }
             des_conn_init(&c_clt, new_fd);
             
             //ricevo il primo messaggio del client
             ret = recv_line(&c_clt, buf, sizeof(buf));
+            if (ret == -1) {
+                perror("recv");
+                close(new_fd);
+                continue;
+            } else if (ret == 0) {
+                fprintf(stderr, "socket del client chiuso prematuramente\n");
+                continue;
+            }
 
-            //valido il messaggio, lo spezzo nei vari frammenti
-            switch (get_command_type(buf)) {
+            //frammento il messaggio e valido
+            ret = split_message(buf, tokens);
+            if (ret < 0) {
+                fprintf(stderr, "Errore nel parsing del messaggio\n");
+                close(new_fd);
+                continue;
+            }
+
+            uint32_t err = validate_client(ret, tokens[0]);
+            if (err != OK) {
+                const char* err_mess = err_to_str(err);
+                ret = send(new_fd, err_mess, strlen(err_mess), 0);
+                if (ret == -1) {
+                    perror("send");
+                    close(new_fd);
+                    continue;
+                } else if (ret == 0) {
+                    fprintf(stderr, "socket client chiuso prematuramente\n");
+                    continue;
+                }
+            }
+
+            //eseguo cose diverse in base al comando ricevuto
+            switch (get_command_type(tokens[0])) {
             case CMD_UPLOAD:
-                /* code */
+                
                 break;
             
             case CMD_DOWNLOAD:

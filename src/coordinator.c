@@ -111,8 +111,15 @@ int main(int argc, char** argv) {
                         }
                     }
 
+                    char* tokens[MAX_ARGS];
+                    int ret = split_message(buffer, tokens);
+                    if (ret == -1) {
+                        fprintf(stderr, "Errore di tokenizzazione\n");
+                        continue;
+                    }
+
                     //eseguo azioni in base al comando ricevuto
-                    switch (get_command_type(buffer)) {
+                    switch (get_command_type(tokens[0])) {
                     case CMD_REGISTER:
                         printf("Register ricevuta: %s\n", buffer);
                         uint32_t reg = accept_registration(buffer, &new_port);
