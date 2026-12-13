@@ -32,12 +32,12 @@ int main(int argc, char** argv) {
     }
 
     uint16_t coord_port = atoi(argv[1]);
-    int clt_fd;
+    int crd_fd;
     struct sockaddr_in coord_addr, strg_addr;
     char buffer[MAX_LINE_LEN];
 
-    clt_fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (clt_fd == -1) {
+    crd_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (crd_fd == -1) {
         perror("Socket");
         return EXIT_FAILURE;
     }
@@ -61,45 +61,62 @@ int main(int argc, char** argv) {
     }
 
     //inizio la connessione al coordinator
-    if (connect(clt_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
+    if (connect(crd_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
         perror("Connessione al coordinatore non riuscita");
-        close(clt_fd);
+        close(crd_fd);
         return EXIT_FAILURE;
     }
     printf("Connessione al coordinatore avvenuta\n");
 
     //inizializzo la connessione tramite il descrittore
     des_conn crd_conn;
-    des_conn_init(&crd_conn, clt_fd);
+    des_conn_init(&crd_conn, crd_fd);
 
     //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
     switch (get_command_type(argv[2]))
     {
     case CMD_GET:
         /* code */
-        close(clt_fd);
-        return 0;
+        close(crd_fd);
+        return EXIT_SUCCESS;
     
     case CMD_PUT:
-        //code
-        close(clt_fd);
-        return 0;
+        //ricavo le statistiche del file e ne verifico le condizioni su nome e size
+        int r = get_file_stats(argv[3], argv[4]);
+        if (r == -1) {
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+
+        //la size del file è buona, formo il messaggio di put per il coordinatore
+        r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], r);
+        if (r == -1) {
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+        printf("comando inviato\n");
+        //attendo risposta dal coordinatore
+        r = recv_line(&crd_conn, buffer, sizeof(buffer) - 1);
+        close(crd_fd);
+        return EXIT_SUCCESS;
 
     case CMD_LIST:
         //invio il comando al coordinatore
-        int ret = send_cmd(&crd_conn, "LIST", strlen("LIST"));
+        int ret = send_cmd(&crd_conn, "LIST\n");
         if (ret == -1) return EXIT_FAILURE;
         
         printf("Comando list inviato\n");
 
         while (1) {
             //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-            ret = recv_line(&crd_conn, buffer, MAX_LINE_LEN - 1);
+            ret = recv_line(&crd_conn, buffer, sizeof(buffer) - 1);
             if (ret == -1) {
                 perror("ricezione dal coordinatore");
+                close(crd_fd);
                 return EXIT_FAILURE;
             } else if (ret == 0) {
                 fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+                close(crd_fd);
                 return EXIT_FAILURE;
             }
             buffer[ret] = '\0';
@@ -108,11 +125,11 @@ int main(int argc, char** argv) {
             if (strcmp(buffer, "END\n") == 0) break;
         }
 
-        close(clt_fd);
+        close(crd_fd);
         return EXIT_SUCCESS;
     
     default:
-        close(clt_fd);
+        close(crd_fd);
         return EXIT_FAILURE;
     }
 }

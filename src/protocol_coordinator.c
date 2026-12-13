@@ -23,15 +23,12 @@ uint32_t files_in_mem = 0;
 des_conn connections[FD_SETSIZE] = {0};
 
 uint32_t validate_client(int n_arg, char* args) {
-    if (n_arg != 3 && n_arg != 5) {
-        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
-        return ERR_BAD_REQUEST;
-    }
-
-    if ((strcmp(args, "PUT") || n_arg != 5) && (strcmp(args, "GET") || n_arg != 5) && (strcmp(args, "LIST") || n_arg != 3)) {
+    if ((strncmp(args, "PUT", 3) || n_arg != 3) && (strncmp(args, "GET", 3) || n_arg != 2) && (strncmp(args, "LIST", 4) || n_arg != 1)) {
         fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
         return ERR_BAD_REQUEST;
     }
+
+    //if (strncmp(args, "PUT", 3))
 
     return OK;
 }

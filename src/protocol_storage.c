@@ -93,11 +93,6 @@ int validate_registration(const char* buf) {
 }
 
 uint32_t validate_client(int n_arg, char* args) {
-    if (n_arg != 2 && n_arg != 3) {
-        fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
-        return ERR_BAD_REQUEST;
-    }
-
     if ((strcmp(args, "DOWNLOAD") || n_arg != 2) && (strcmp(args, "UPLOAD") || n_arg != 3)) {
         fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
         return ERR_BAD_REQUEST;

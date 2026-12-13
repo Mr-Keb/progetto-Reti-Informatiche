@@ -114,8 +114,8 @@ int main(int argc, char** argv) {
                     char* tokens[MAX_ARGS];
                     char copy[MAX_LINE_LEN];
                     strcpy(copy, buffer);
-                    int ret = split_message(copy, tokens);
-                    if (ret <= 0) {
+                    int num = split_message(copy, tokens);
+                    if (num <= 0) {
                         fprintf(stderr, "Errore di tokenizzazione\n");
                         continue;
                     }
@@ -164,25 +164,50 @@ int main(int argc, char** argv) {
                     
                     case CMD_GET:
                         //indirizzamento allo storage corretto
-                        break;
-                    
-                    case CMD_PUT:
-                        //indirizzamento al primo storage libero
-                        break;
-                    
-                    case CMD_LIST:
-                        uint32_t err = validate_client(3, buffer);
+                        uint32_t err = validate_client(num, buffer);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
 
                             //formulo messaggio di errore
-                            int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "%s\n", err_msg);
+                            strcpy(c->snd_buffer, err_msg);
                             c->snd_off = 0;
-                            if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
-                                close_connection(c);
-                                continue;
-                            }
-                            c->snd_len = len;
+                            c->snd_len = strlen(c->snd_buffer);
+
+                            fprintf(stderr, "Errore nella richiesta di get\n");
+                            FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
+                            continue;
+                        }
+                        break;
+                    
+                    case CMD_PUT:
+                        err = validate_client(num, buffer);
+                        if (err != OK) {
+                            const char* err_msg = err_to_str(err);
+
+                            //formulo messaggio di errore
+                            strcpy(c->snd_buffer, err_msg);
+                            c->snd_off = 0;
+                            c->snd_len = strlen(c->snd_buffer);
+
+                            fprintf(stderr, "Errore nella richiesta di put\n");
+                            FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
+                            continue;
+                        }
+                        //indirizzamento allo storage con id minore
+                        printf("ricevuto comando: %s", buffer);
+                        break;
+                    
+                    case CMD_LIST:
+                        err = validate_client(num, buffer);
+                        if (err != OK) {
+                            const char* err_msg = err_to_str(err);
+
+                            //formulo messaggio di errore
+                            strcpy(c->snd_buffer, err_msg);
+                            c->snd_off = 0;
+                            c->snd_len = strlen(c->snd_buffer);
 
                             fprintf(stderr, "Errore nella richiesta di list\n");
                             FD_CLR(i, &master_read);
@@ -205,8 +230,11 @@ int main(int argc, char** argv) {
 
                     
                     case CMD_INVALID:
+                        fprintf(stderr, "comando non valido\n");
                         const char* err_msg = "ERR BAD_REQUEST\n";
                         strcpy(c->snd_buffer, err_msg);
+                        c->snd_len = strlen(c->snd_buffer);
+                        c->snd_off = 0;
                         FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;

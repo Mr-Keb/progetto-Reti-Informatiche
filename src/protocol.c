@@ -109,8 +109,6 @@ uint32_t control_remote_name(const char* name) {
     return OK;
 }
 
-
-
 //invia tutto il file in chunk da 4KB
 int send_file(des_conn* s, const char* path, ssize_t size) {
     if (!s || s->fd < 0) return ERR_IO;
@@ -171,7 +169,8 @@ int split_message(char* buf, char** args) {
     while (token != NULL) {
         if (argc >= MAX_ARGS) return -1;
 
-        args[argc++] = token;
+        args[argc] = token;
+        argc++;
         token = strtok_r(NULL, " \n", &saveptr);
     }
 
