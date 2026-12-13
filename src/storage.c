@@ -132,14 +132,22 @@ int main(int argc, char** argv) {
             
             switch (get_command_type(crd_buffer)) {
             case CMD_REGISTERED:
-                //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
                 if (validate_registration(crd_buffer) != 0) {
                     fprintf(stderr, "Errore nella registrazione al coordinatore: %s", crd_buffer);
+                    close(stg_crd_fd);
                     return EXIT_FAILURE;
                 }
                 printf("Registrazione al coordinator avvenuta con successo: %s", crd_buffer);
                 break;
             
+            case CMD_ACK:
+                if (strcmp("ACK", crd_buffer) != 0) {
+                    fprintf(stderr, "errore nella ricezione dell'ACK\n");
+                    close(stg_crd_fd);
+                    return EXIT_FAILURE;
+                }
+                break;
+
             default:
                 break;
             }
@@ -149,7 +157,6 @@ int main(int argc, char** argv) {
         if (FD_ISSET(stg_lstn_fd, &read_fds)) {
             //dichiaro le variabili che userò per la connessione
             int new_fd, ret;
-            char buf[MAX_LINE_LEN];
             char* tokens[MAX_ARGS];
             struct sockaddr_in new_addr;
             socklen_t new_len = sizeof(new_addr);
@@ -162,9 +169,10 @@ int main(int argc, char** argv) {
                 continue;
             }
             des_conn_init(&c_clt, new_fd);
+            printf("Connessione al client accettata\n");
             
             //ricevo il primo messaggio del client
-            ret = recv_line(&c_clt, buf, sizeof(buf));
+            ret = recv_line(&c_clt, clt_buffer, sizeof(clt_buffer));
             if (ret == -1) {
                 perror("recv");
                 close(new_fd);
@@ -174,10 +182,10 @@ int main(int argc, char** argv) {
                 close(new_fd);
                 continue;
             }
-            printf("ricevuto: %s", buf);
+            printf("ricevuto: %s", clt_buffer);
 
             //frammento il messaggio e valido
-            ret = split_message(buf, tokens);
+            ret = split_message(clt_buffer, tokens);
             if (ret <= 0) {
                 fprintf(stderr, "Errore nel parsing del messaggio\n");
                 close(new_fd);
@@ -204,6 +212,9 @@ int main(int argc, char** argv) {
                 int r = send_cmd(&c_clt, "READY\n");
                 if (r == -1) close(new_fd);
                 printf("comando READY inviato con successo\n");
+
+                //ricevo il file
+                
                 break;
             
             case CMD_DOWNLOAD:

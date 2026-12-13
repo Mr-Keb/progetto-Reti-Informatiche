@@ -39,6 +39,7 @@ uint32_t control_remote_name(const char*);
 uint32_t is_valid_name_char(u_char);
 char* err_to_str(uint32_t);
 int send_file(des_conn*, const char*, ssize_t);
+int recv_file(des_conn*);
 int split_message(char*, char**);
 cmd_type get_command_type(const char*);
 

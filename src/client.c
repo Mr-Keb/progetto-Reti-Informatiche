@@ -131,15 +131,16 @@ int main(int argc, char** argv) {
             perror("connect allo storage");
             return EXIT_FAILURE;
         }
+        printf("connessione allo storage riuscita\n");
 
         //invio il comando allo storage
         des_conn_init(&stg_conn, stg_fd);
-        r = send_cmd(&stg_conn, "UPLOAD %s %d", argv[4], sz);
+        r = send_cmd(&stg_conn, "UPLOAD %s %d\n", argv[4], sz);
         if (r == -1) {
             close(stg_fd);
             return EXIT_FAILURE;
         }
-        printf("connessione allo storage riuscita\n");
+        printf("inviato comando di put\n");
 
         //ricevo il READY dallo storage
         r = recv_line(&stg_conn, buffer, sizeof(buffer) - 1);
@@ -153,6 +154,9 @@ int main(int argc, char** argv) {
             return EXIT_FAILURE;
         }
         printf("ricevuto comando: %s", buffer);
+
+        //posso inviare il file allo storage
+        
         close(crd_fd);
         return EXIT_SUCCESS;
 

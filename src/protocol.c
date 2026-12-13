@@ -188,6 +188,10 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
     return OK;
 }
 
+int recv_file(des_conn* c) {
+    
+}
+
 int split_message(char* buf, char** args) {
     int argc = 0;
     char* saveptr;
@@ -206,6 +210,7 @@ int split_message(char* buf, char** args) {
 }
 
 cmd_type get_command_type(const char* buf) {
+    if (strncmp(buf, "REGISTERED", 10) == 0) return CMD_REGISTERED;
     if (strncmp(buf, "REGISTER", 8) == 0) return CMD_REGISTER;
     if (strncmp(buf, "STORED", 6) == 0) return CMD_STORED;
     if (strncmp(buf, "GET", 3) == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
@@ -213,7 +218,6 @@ cmd_type get_command_type(const char* buf) {
     if (strncmp(buf, "LIST", 4) == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
     if (strncmp(buf, "UPLOAD", 6) == 0) return CMD_UPLOAD;
     if (strncmp(buf, "DOWNLOAD", 8) == 0) return CMD_DOWNLOAD;
-    if (strncmp(buf, "REGISTERED", 10) == 0) return CMD_REGISTERED;
     if (strncmp(buf, "ACK", 3) == 0) return CMD_ACK;
 
     return CMD_INVALID;
