@@ -88,32 +88,15 @@ int main(int argc, char** argv) {
     }
     printf("Connessione al coordinator riuscita!\n");
 
-    //invio del messaggio di registrazione al coordinatore
-    if (send_registration(stg_crd_fd, stg_port) == -1) {
-        return EXIT_FAILURE;
-    }
-    printf("Register inviato correttamente!\n");
-
     des_conn c_crd;
     des_conn_init(&c_crd, stg_crd_fd);
 
-    //attendo l'invio di REGISTERED da parte del coordinator
-    int ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer) - 1);
-    if (ret == -1) {
-        perror("Errore nella recv di registrazione");
-        return EXIT_FAILURE;
-    } else if (ret == 0) {
-        fprintf(stderr, "Errore nella rcv della registrazione: socket chiuso prematuramente\n");
+    //invio del messaggio di registrazione al coordinatore
+    if (send_cmd(&c_crd, "REGISTER %u\n", stg_port) == -1) {
+        close(stg_crd_fd);
         return EXIT_FAILURE;
     }
-
-    //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
-    crd_buffer[ret] = '\0';
-    if (validate_registration(crd_buffer) != 0) {
-        fprintf(stderr, "Errore nella registrazione al coordinatore: %s", crd_buffer);
-        return EXIT_FAILURE;
-    }
-    printf("Registrazione al coordinator avvenuta con successo: %s", crd_buffer);
+    printf("Register inviato correttamente!\n");
 
     //connessione al coordinator riuscita, posso iniziare ad accettare i client inviati dal coordinator
     //mentre monitoro la connessione con il coordinator in caso divesse chiudersi prematuramente
@@ -137,18 +120,31 @@ int main(int argc, char** argv) {
         }
         //eseguo le operazioni di monitoraggio sulla connessione con il coordinatore
         if (FD_ISSET(stg_crd_fd, &read_fds)) {
-            int ret = recv_line(&c_crd, clt_buffer, MAX_LINE_LEN - 1);
+            //attendo l'invio di qualcosa dal coordinator, la prima volta sarà REGISTERED
+            int ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer) - 1);
             if (ret == -1) {
-                perror("recv");
-                continue;
+                perror("Errore nella recv crd");
+                return EXIT_FAILURE;
             } else if (ret == 0) {
-                fprintf(stderr, "socket del coordinatore chiuso prematuramente\n");
+                fprintf(stderr, "Errore nella rcv crd: socket chiuso prematuramente\n");
+                return EXIT_FAILURE;
+            }
+            
+            switch (get_command_type(crd_buffer)) {
+            case CMD_REGISTERED:
+                //se ret non è 0 o -1 ho ricevuto un messaggio, lo controllo per vedere se tutto ok
+                if (validate_registration(crd_buffer) != 0) {
+                    fprintf(stderr, "Errore nella registrazione al coordinatore: %s", crd_buffer);
+                    return EXIT_FAILURE;
+                }
+                printf("Registrazione al coordinator avvenuta con successo: %s", crd_buffer);
+                break;
+            
+            default:
                 break;
             }
-
-            //gestione di eventuali altri messaggi da e per il coordinatore
+            
         }
-
         //svolgo operazioni di gestione e accettazione dei client
         if (FD_ISSET(stg_lstn_fd, &read_fds)) {
             //dichiaro le variabili che userò per la connessione
@@ -178,6 +174,7 @@ int main(int argc, char** argv) {
                 close(new_fd);
                 continue;
             }
+            printf("ricevuto: %s", buf);
 
             //frammento il messaggio e valido
             ret = split_message(buf, tokens);
@@ -187,6 +184,7 @@ int main(int argc, char** argv) {
                 continue;
             }
 
+            //valido il messaggio da parte del client
             uint32_t err = validate_client(ret, tokens[0]);
             if (err != OK) {
                 char* err_mess = err_to_str(err);
@@ -202,7 +200,10 @@ int main(int argc, char** argv) {
             //eseguo cose diverse in base al comando ricevuto
             switch (get_command_type(tokens[0])) {
             case CMD_UPLOAD:
-                
+                //invio READY
+                int r = send_cmd(&c_clt, "READY\n");
+                if (r == -1) close(new_fd);
+                printf("comando READY inviato con successo\n");
                 break;
             
             case CMD_DOWNLOAD:

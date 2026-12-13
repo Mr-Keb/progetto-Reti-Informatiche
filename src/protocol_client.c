@@ -7,13 +7,14 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include <stdarg.h>
 #include <errno.h>
 #include "const.h"
 #include "protocol.h"
 #include "protocol_client.h"
 
 uint32_t validate_client(int n_arg, char** args) {
+    if (!args) return ERR_BAD_REQUEST;
+
     if (n_arg != 3 && n_arg != 5) {
         fprintf(stderr, "Numero scorretto di argomenti per il comando: %d\n", n_arg);
         return ERR_BAD_REQUEST;
@@ -27,46 +28,10 @@ uint32_t validate_client(int n_arg, char** args) {
     return OK;
 }
 
-int send_cmd(des_conn* c, const char* command, ...) {
-    if (!c || c->fd < 0 || c->active == 0) {
-        fprintf(stderr, "Campi della connessione non validi\n");
-        return -1;
-    }
-    
-    char cmd[MAX_LINE_LEN];
-    va_list args;
-    va_start(args, command);
-    int n = vsnprintf(cmd, sizeof(cmd), command, args);
-    va_end(args);
-
-    if (n < 0 || (size_t)n >= sizeof(cmd)) {
-        fprintf(stderr, "errore nella formattazione della stringa\n");
-        return -1;
-    }
-
-    strcpy(c->snd_buffer, cmd);    
-    c->snd_len = n;
-    
-    size_t sent = 0;
-    while (sent < (size_t)n) {
-        int ret = send(c->fd, c->snd_buffer + sent, c->snd_len - sent, 0);
-        if (ret == -1) {
-            if (errno == EINTR) continue;
-            perror("errore nella send");
-            return -1;
-        } else if (ret == 0) {
-            fprintf(stderr, "Socket chiuso prematuramente\n");
-            return -1;
-        }
-
-        sent += (size_t)ret;
-    }
-
-    return 0;
-}
-
 //ha come valore di ritorno la size del file se è ammissibile
 int get_file_stats(char* path, char* name) {
+    if (!path) return -1;
+
     uint32_t err = control_remote_name(name);
     if (err != OK) {
         fprintf(stderr, "Nome del file non valido\n");
@@ -85,4 +50,36 @@ int get_file_stats(char* path, char* name) {
     }
     //se tutto ok restituisco la size
     return st.st_size;
+}
+
+//recupero dei campi per identificare lo storage a cui connettersi, recupera anche eventuale size
+//ritorna la porta dello storage in caso di successo, altrimenti -1
+int route_storage(char* mess, int found, size_t* size) {
+    if (!mess) return -1;
+
+    char* tokens[MAX_ARGS];
+
+    int num = split_message(mess, tokens);
+    if (!found) {
+        //sto attendendo STORE
+        if (num != 4 || strcmp("STORE", tokens[0]) != 0) return -1;
+    } else {
+        //atteso FOUND
+        if (num != 5 || strcmp("FOUND", tokens[0]) != 0) return -1;
+    }
+
+    //verifico l'id che sia > 0
+    if (atoi(tokens[1]) <= 0) return -1;
+    //controllo IP?
+
+    //verifico la porta
+    if (atoi(tokens[3]) <= 0 || atoi(tokens[3]) > MAX_PORT_NUM) return -1;
+
+    //nel caso di FOUND verifico ed estraggo size
+    if (found) {
+        if (atoi(tokens[4]) > MAX_FILE_SIZE) return -1;
+        if (size != NULL) *size = atoi(tokens[4]);
+    }
+
+    return atoi(tokens[3]);
 }

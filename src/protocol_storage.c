@@ -31,32 +31,6 @@ int directory_validator(const char* storage_dir) {
     return 0;
 } 
 
-int send_registration(int fd, uint32_t port) {
-    char msg[MAX_LINE_LEN];
-    int len = snprintf(msg, MAX_LINE_LEN, "REGISTER %u\n", port);
-
-    if (len < 0 || len >= MAX_LINE_LEN) {
-        fprintf(stderr, "Errore nella formazione della richiesta\n");
-        return -1;
-    }
-
-    size_t sent = 0;
-    while (sent < (size_t)len) {
-        int ret = send(fd, msg + sent, len - sent, 0);
-        if (ret == -1) {
-            perror("Send della registrazione");
-            return -1;
-        } else if (ret == 0) {
-            fprintf(stderr, "Socket del coordinator chiuso precocemente\n");
-            return -1;
-        }
-
-        sent += (size_t)ret;
-    }
-    
-    return 0;
-}
-
 int is_part(const char* name) {
     size_t len = strlen(name);
     const char* suff = ".part";
@@ -100,3 +74,4 @@ uint32_t validate_client(int n_arg, char* args) {
 
     return OK;
 }
+

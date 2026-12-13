@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
                     //eseguo azioni in base al comando ricevuto
                     switch (get_command_type(tokens[0])) {
                     case CMD_REGISTER:
-                        printf("Register ricevuta: %s\n", buffer);
+                        printf("Register ricevuta: %s", buffer);
                         uint32_t reg = accept_registration(buffer, &new_port);
                         if (reg != OK) {
                             char* err_msg = err_to_str(reg);
@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
                             }
                             c->is_storage = 1;
                             c->pending_port = new_port;
-                            int ret = prepare_registered(c,next_stg_id + 1);
+                            int ret = prepare_cmd(c, "REGISTERED %u\n", (next_stg_id + 1));
                             if (ret == SEND_ERROR) {
                                 close_connection(c);
                                 FD_CLR(i, &master_read);
@@ -195,8 +195,24 @@ int main(int argc, char** argv) {
                             FD_SET(i, &master_write);
                             continue;
                         }
-                        //indirizzamento allo storage con id minore
                         printf("ricevuto comando: %s", buffer);
+                        //indirizzamento allo storage con id minore
+                        uint32_t stg_id = 0, stg_port = 0;
+                        for (int j = 0; j < MAX_STORAGE; j++) {
+                            if (!stgs[j].active) continue;
+                            stg_id = stgs[j].id;
+                            stg_port = stgs[j].port;
+                        }
+
+                        //preparo la risposta alla put
+                        int ret = prepare_cmd(c, "STORE %u 127.0.0.1 %u\n", stg_id, stg_port);
+                        if (ret == SEND_ERROR) {
+                            close_connection(c);
+                            FD_CLR(i, &master_read);
+                            continue;
+                        }
+                        FD_CLR(i, &master_read);
+                        FD_SET(i, &master_write);
                         break;
                     
                     case CMD_LIST:
@@ -215,9 +231,9 @@ int main(int argc, char** argv) {
                             continue;
                         }
                         //stampa degli storage presenti con relativi file
-                        printf("Richiesta di LIST da un client ricevuta\n");
+                        printf("ricevuto comando: %s", buffer);
                         //viene automaticamente validato quando faccio l'estrazione del comando
-                        int ret = prepare_list(c, MAX_LINE_LEN);
+                        ret = prepare_list(c, MAX_LINE_LEN);
                         if (ret == SEND_ERROR) {
                             //chiusura del socket o errore di formattazione
                             close_connection(c);

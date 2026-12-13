@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
+#include <stdarg.h>
 #include <fcntl.h>
 #include "const.h"
 #include "protocol.h"
@@ -26,6 +27,48 @@ char* err_to_str(uint32_t err) {
     }
 
     return "UNKNOWN ERROR";
+}
+
+ssize_t send_all(des_conn* c) {
+    while (c->snd_off < c->snd_len) {
+        int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
+        if (ret == -1) {
+            if (errno == EINTR) continue;
+            return -1;
+        } else if (ret == 0) return -1;
+        
+        c->snd_off += (size_t)ret;
+    }
+
+    c->snd_off = c->snd_len = 0;
+    return 0;
+}
+
+int send_cmd(des_conn* c, const char* command, ...) {
+    if (!c || c->fd < 0 || c->active == 0) {
+        fprintf(stderr, "Campi della connessione non validi\n");
+        return -1;
+    }
+
+    va_list args;
+    va_start(args, command);
+    int n = vsnprintf(c->snd_buffer, sizeof(c->snd_buffer), command, args);
+    va_end(args);
+
+    if (n < 0 || (size_t)n >= sizeof(c->snd_buffer)) {
+        fprintf(stderr, "errore nella formattazione della stringa\n");
+        return -1;
+    }
+    
+    c->snd_len = n;
+    
+    ssize_t r = send_all(c);
+    if (r == -1) {
+        fprintf(stderr, "errore nell'invio del comando\n");
+        return -1;
+    }
+
+    return 0;
 }
 
 void des_conn_init(des_conn* c, int fd) {
@@ -69,21 +112,6 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
         if (ret == 0) return (s->rec_len == 0) ? 0 : -1;    //se len è 0 è pulito, altrimenti la stringa è troncata
         s->rec_len += (size_t)ret;
     }
-}
-
-ssize_t send_all(des_conn* c) {
-    while (c->snd_off < c->snd_len) {
-        int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
-        if (ret == -1) {
-            if (errno == EINTR) continue;
-            return -1;
-        } else if (ret == 0) return -1;
-        
-        c->snd_off += (size_t)ret;
-    }
-
-    c->snd_off = c->snd_len = 0;
-    return 0;
 }
 
 uint32_t is_valid_name_char(u_char c) {
@@ -185,6 +213,8 @@ cmd_type get_command_type(const char* buf) {
     if (strncmp(buf, "LIST", 4) == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
     if (strncmp(buf, "UPLOAD", 6) == 0) return CMD_UPLOAD;
     if (strncmp(buf, "DOWNLOAD", 8) == 0) return CMD_DOWNLOAD;
+    if (strncmp(buf, "REGISTERED", 10) == 0) return CMD_REGISTERED;
+    if (strncmp(buf, "ACK", 3) == 0) return CMD_ACK;
 
     return CMD_INVALID;
 }

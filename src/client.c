@@ -32,13 +32,19 @@ int main(int argc, char** argv) {
     }
 
     uint16_t coord_port = atoi(argv[1]);
-    int crd_fd;
+    int crd_fd, stg_fd;
     struct sockaddr_in coord_addr, strg_addr;
     char buffer[MAX_LINE_LEN];
 
     crd_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (crd_fd == -1) {
         perror("Socket");
+        return EXIT_FAILURE;
+    }
+
+    stg_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (stg_fd == -1) {
+        perror("socket storage");
         return EXIT_FAILURE;
     }
 
@@ -69,7 +75,7 @@ int main(int argc, char** argv) {
     printf("Connessione al coordinatore avvenuta\n");
 
     //inizializzo la connessione tramite il descrittore
-    des_conn crd_conn;
+    des_conn crd_conn, stg_conn;
     des_conn_init(&crd_conn, crd_fd);
 
     //connessione riuscita al coordinator, agisco in base al comando inserito in esecuzione
@@ -82,21 +88,71 @@ int main(int argc, char** argv) {
     
     case CMD_PUT:
         //ricavo le statistiche del file e ne verifico le condizioni su nome e size
-        int r = get_file_stats(argv[3], argv[4]);
-        if (r == -1) {
+        int sz = get_file_stats(argv[3], argv[4]);
+        if (sz == -1) {
             close(crd_fd);
             return EXIT_FAILURE;
         }
 
         //la size del file è buona, formo il messaggio di put per il coordinatore
-        r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], r);
+        int r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], sz);
         if (r == -1) {
             close(crd_fd);
             return EXIT_FAILURE;
         }
-        printf("comando inviato\n");
+        printf("PUT inviato\n");
         //attendo risposta dal coordinatore
         r = recv_line(&crd_conn, buffer, sizeof(buffer) - 1);
+        if (r == -1) {
+            perror("ricezione dal coordinatore");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        } else if (r == 0) {
+            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+        printf("ricevute info: %s", buffer);
+
+        //sposto la comunicazione verso lo storage usando i campi inviati dal coordinator
+        int p = route_storage(buffer, 0, NULL);
+        if (p == -1) {
+            fprintf(stderr, "errore nel recuper delle info dello storage\n");
+            close(crd_fd);
+            return EXIT_FAILURE;    
+        }
+        printf("ricevuta porta %d\n", p);
+        //chiudo connessione al coordinatore
+        close(crd_fd);
+
+        //mi connetto allo storage
+        strg_addr.sin_port = htons(p);
+        if (connect(stg_fd, (struct sockaddr*) &strg_addr, sizeof(strg_addr)) == -1) {
+            perror("connect allo storage");
+            return EXIT_FAILURE;
+        }
+
+        //invio il comando allo storage
+        des_conn_init(&stg_conn, stg_fd);
+        r = send_cmd(&stg_conn, "UPLOAD %s %d", argv[4], sz);
+        if (r == -1) {
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        printf("connessione allo storage riuscita\n");
+
+        //ricevo il READY dallo storage
+        r = recv_line(&stg_conn, buffer, sizeof(buffer) - 1);
+        if (r == -1) {
+            perror("ricezione dallo storage");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        } else if (r == 0) {
+            fprintf(stderr, "Socket dello storage chiuso prematuramente\n");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+        printf("ricevuto comando: %s", buffer);
         close(crd_fd);
         return EXIT_SUCCESS;
 
@@ -119,7 +175,6 @@ int main(int argc, char** argv) {
                 close(crd_fd);
                 return EXIT_FAILURE;
             }
-            buffer[ret] = '\0';
             printf("%s", buffer);
 
             if (strcmp(buffer, "END\n") == 0) break;

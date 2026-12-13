@@ -44,7 +44,7 @@ extern des_conn connections[FD_SETSIZE];    //array di connessioni ai socket
 uint32_t validate_client(int, char*);
 int parse_storage_port(const char*, uint32_t*);
 uint32_t accept_registration(const char*, uint32_t*);
-int prepare_registered(des_conn*, uint32_t);
+int prepare_cmd(des_conn*, const char*, ...) __attribute__((format(printf, 2, 3)));
 int prepare_list(des_conn*, size_t);
 int handle_send(des_conn*);
 int accept_connection(int, struct sockaddr*, socklen_t*);

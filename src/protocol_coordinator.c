@@ -6,6 +6,7 @@
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdarg.h>
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
@@ -45,9 +46,17 @@ uint32_t accept_registration(const char* buf, uint32_t *port) {
     return OK;
 }
 
-int prepare_registered(des_conn* c, uint32_t id) {
-    int len = snprintf(c->snd_buffer, sizeof(c->snd_buffer), "REGISTERED %u\n", id);
+int prepare_cmd(des_conn* c, const char* command, ...) {
+   if (!c || c->fd < 0 || c->active == 0) {
+        fprintf(stderr, "Campi della connessione non validi\n");
+        return -1;
+    }
 
+    va_list args;
+    va_start(args, command);
+    int len = vsnprintf(c->snd_buffer, sizeof(c->snd_buffer), command, args);
+    va_end(args);
+    
     if (len < 0 || (size_t)len >= sizeof(c->snd_buffer)) {
         fprintf(stderr, "Errore nella formazione del messaggio\n");
         return SEND_ERROR;
@@ -176,15 +185,15 @@ int extract_message(des_conn* c, char* buf, size_t size) {
     if (mark == NULL) return RECV_INCOMPLETE;
 
     //trovato carattere '\n', aggiorno i buffer e restituisco 0
-    size_t mess_len = (size_t)(mark - c->rec_buffer);
+    size_t mess_len = (size_t)(mark - c->rec_buffer) + 1;
     //ho avuto un errore grave
-    if (mess_len + 1 > size) return RECV_ERROR;
+    if (mess_len >= size) return RECV_ERROR;
 
     memcpy(buf, c->rec_buffer, mess_len);
     buf[mess_len] = '\0';
 
     //sposto all'inizio i byte dopo il messaggio completo
-    size_t rem_bytes = c->rec_len - mess_len - 1;
+    size_t rem_bytes = c->rec_len - mess_len;
     memmove(c->rec_buffer, mark + 1, rem_bytes);
     c->rec_len = rem_bytes;
     return RECV_COMPLETE;
