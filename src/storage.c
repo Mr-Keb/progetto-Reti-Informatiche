@@ -218,7 +218,18 @@ int main(int argc, char** argv) {
                 char path[512];
                 snprintf(path, sizeof(path), "%s/%s.part", argv[3], tokens[1]);
                 //ricevo il file
-                int f = recv_file(&c_clt, path, tokens[1], atoi(tokens[2]));
+                uint32_t f = recv_file(&c_clt, path, tokens[1], atoi(tokens[2]));
+                if (f != OK) {
+                    send_cmd(&c_clt, "%s", err_to_str(f));
+                    close(c_clt.fd);
+                    continue;
+                }
+
+                //dico al coordinatore che ho conservato il file
+                if (send_cmd(&c_crd, "STORED %s %s", tokens[1], tokens[2]) == -1) {
+                    close(c_crd.fd);
+                    return EXIT_FAILURE;
+                }
                 break;
             
             case CMD_DOWNLOAD:

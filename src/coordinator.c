@@ -160,6 +160,7 @@ int main(int argc, char** argv) {
                     
                     case CMD_STORED:
                         //interazione per lo storing dei file
+                        
                         break;
                     
                     case CMD_GET:

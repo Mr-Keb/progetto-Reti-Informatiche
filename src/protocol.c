@@ -208,14 +208,14 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
 
     ssize_t recvd = 0;
     char buffer[MAX_CHUNK_LEN];
-    while ((size_t)recvd <= size) {
+    while ((size_t)recvd < size) {
         size_t remaining = size - recvd;
         ssize_t to_write = (remaining < sizeof(buffer)) ? remaining : sizeof(buffer);
 
         //voglio ricevere esattamente to_write byte
         size_t chunk_recv = 0;
-        while (chunk_recv <= (size_t)to_write) {
-            ssize_t ret = recv(c->fd, buffer, to_write, 0);
+        while (chunk_recv < (size_t)to_write) {
+            ssize_t ret = recv(c->fd, buffer + chunk_recv, to_write - chunk_recv, 0);
             if (ret <= 0) {
                 close(fd);
                 return ERR_IO;
@@ -236,8 +236,8 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
     close(fd);
     char final_path[512];
     strcpy(final_path, path);
-    final_path[507] = '\0';
-    if (rename(path, final_path) == -1) {
+    final_path[strlen(path) - 5] = '\0';
+    if (rename(path, final_path) != 0) {
         perror("rename");
         return ERR_IO;
     }
