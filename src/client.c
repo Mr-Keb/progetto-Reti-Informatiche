@@ -143,20 +143,43 @@ int main(int argc, char** argv) {
         printf("inviato comando di put\n");
 
         //ricevo il READY dallo storage
-        r = recv_line(&stg_conn, buffer, sizeof(buffer) - 1);
+        r = recv_line(&stg_conn, buffer, sizeof(buffer));
         if (r == -1) {
             perror("ricezione dallo storage");
-            close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         } else if (r == 0) {
             fprintf(stderr, "Socket dello storage chiuso prematuramente\n");
-            close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("ricevuto comando: %s", buffer);
 
-        //posso inviare il file allo storage
-        
+        if (strcmp(buffer, "READY\n") != 0) {
+            fprintf(stderr, "comando ricevuto errato\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        //invio il file allo storage
+        uint32_t s = send_file(&stg_conn, argv[3], sz);
+        if (s != OK) {
+            fprintf(stderr, "errore nell'invio del file %s", err_to_str(s));
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        printf("File inviato per intero\n");
+
+        //attendo di ricevere STORED
+        r = recv_line(&stg_conn, buffer, sizeof(buffer));
+        if (r == -1) {
+            perror("ricezione dallo storage");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        } else if (r == 0) {
+            fprintf(stderr, "Socket dello storage chiuso prematuramente\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
         close(crd_fd);
         return EXIT_SUCCESS;
 
@@ -169,7 +192,7 @@ int main(int argc, char** argv) {
 
         while (1) {
             //ricevo la lista DEVO USARE UNA FUNZIONE CHE RICONOSCE LA FINE DI MESSAGGIO CON \n
-            ret = recv_line(&crd_conn, buffer, sizeof(buffer) - 1);
+            ret = recv_line(&crd_conn, buffer, sizeof(buffer));
             if (ret == -1) {
                 perror("ricezione dal coordinatore");
                 close(crd_fd);

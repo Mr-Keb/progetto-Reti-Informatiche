@@ -138,14 +138,17 @@ uint32_t control_remote_name(const char* name) {
 }
 
 //invia tutto il file in chunk da 4KB
-int send_file(des_conn* s, const char* path, ssize_t size) {
+uint32_t send_file(des_conn* s, const char* path, ssize_t size) {
     if (!s || s->fd < 0) return ERR_IO;
-    if (size < 0 || size > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+    if (size > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
 
     struct stat st;
 
     int file_fd = open(path, O_RDONLY);
-    if (file_fd == -1) return ERR_NOT_FOUND;
+    if (file_fd == -1) {
+        perror("open");
+        return ERR_NOT_FOUND;
+    }
 
     if (fstat(file_fd, &st) == -1 || S_ISREG(st.st_mode) == 0) {
         close(file_fd);
@@ -188,8 +191,58 @@ int send_file(des_conn* s, const char* path, ssize_t size) {
     return OK;
 }
 
-int recv_file(des_conn* c) {
+uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size) {
+    if (!c || !c->active || c->fd < 0) return ERR_IO;
     
+    //controlli potrebbero essere ridondanti, valuto se toglierli
+    if (size > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+
+    uint32_t v = control_remote_name(name);
+    if (v != OK) return v;
+
+    int fd = open(path, O_WRONLY | O_CREAT, 0600);
+    if (fd == -1) {
+        perror("open");
+        return ERR_IO;
+    }
+
+    ssize_t recvd = 0;
+    char buffer[MAX_CHUNK_LEN];
+    while ((size_t)recvd <= size) {
+        size_t remaining = size - recvd;
+        ssize_t to_write = (remaining < sizeof(buffer)) ? remaining : sizeof(buffer);
+
+        //voglio ricevere esattamente to_write byte
+        size_t chunk_recv = 0;
+        while (chunk_recv <= (size_t)to_write) {
+            ssize_t ret = recv(c->fd, buffer, to_write, 0);
+            if (ret <= 0) {
+                close(fd);
+                return ERR_IO;
+            }
+
+            chunk_recv += ret;
+        }
+
+        if (write(fd, buffer, to_write) != to_write) {
+            close(fd);
+            return ERR_IO;
+        }
+
+        recvd += to_write;
+    }
+
+    //chiudo il fd e rinomino il file
+    close(fd);
+    char final_path[512];
+    strcpy(final_path, path);
+    final_path[507] = '\0';
+    if (rename(path, final_path) == -1) {
+        perror("rename");
+        return ERR_IO;
+    }
+
+    return OK;
 }
 
 int split_message(char* buf, char** args) {

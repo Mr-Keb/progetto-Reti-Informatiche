@@ -303,8 +303,8 @@ int main(int argc, char** argv) {
                                 break;
                             }
                             printf("Registrazione andata a buon fine\n");
-                            FD_SET(i, &master_read);
                         }
+                        FD_SET(i, &master_read);
                     } else {
                         close_connection(c);
                     }

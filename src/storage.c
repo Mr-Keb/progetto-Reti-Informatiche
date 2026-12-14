@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
             }
 
             //valido il messaggio da parte del client
-            uint32_t err = validate_client(ret, tokens[0]);
+            uint32_t err = validate_client(ret, tokens);
             if (err != OK) {
                 char* err_mess = err_to_str(err);
                 strcpy(c_clt.snd_buffer, err_mess);
@@ -208,13 +208,17 @@ int main(int argc, char** argv) {
             //eseguo cose diverse in base al comando ricevuto
             switch (get_command_type(tokens[0])) {
             case CMD_UPLOAD:
-                //invio READY
+                //UPLOAD <remote_name> <size>
+                //invio READY, ho validato prima
                 int r = send_cmd(&c_clt, "READY\n");
                 if (r == -1) close(new_fd);
                 printf("comando READY inviato con successo\n");
 
+                //creo il path di destinazione
+                char path[512];
+                snprintf(path, sizeof(path), "%s/%s.part", argv[3], tokens[1]);
                 //ricevo il file
-                
+                int f = recv_file(&c_clt, path, tokens[1], atoi(tokens[2]));
                 break;
             
             case CMD_DOWNLOAD:

@@ -48,9 +48,7 @@ void clean_directory(const char* dir) {
 }
 
 int parse_storage_id(const char* buf, uint32_t* stg_id) {
-    if (sscanf(buf, "%u", stg_id) != 1) {
-        return -1;
-    }
+    if (sscanf(buf, "%u", stg_id) != 1) return -1;
 
     return 0;
 }
@@ -59,18 +57,18 @@ int validate_registration(const char* buf) {
     uint32_t stg_id;
 
     //estraggo i vari campi dal buffer, uso 11 come lunghezza della stringa "REGISTERED "
-    if (strncmp(buf, "REGISTERED ", 11) != 0 || parse_storage_id(buf + 11, &stg_id) != 0) {
-        return -1;
-    }
+    if (strncmp(buf, "REGISTERED ", 11) != 0 || parse_storage_id(buf + 11, &stg_id) != 0) return -1;
 
     return 0;
 }
 
-uint32_t validate_client(int n_arg, char* args) {
-    if ((strcmp(args, "DOWNLOAD") || n_arg != 2) && (strcmp(args, "UPLOAD") || n_arg != 3)) {
+uint32_t validate_client(int n_arg, char** args) {
+    if ((strcmp(args[0], "DOWNLOAD") || n_arg != 2) && (strcmp(args[0], "UPLOAD") || n_arg != 3)) {
         fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
         return ERR_BAD_REQUEST;
     }
+
+    //devo controllare se il remote_name è già presente nello storage
 
     return OK;
 }
