@@ -180,7 +180,8 @@ int main(int argc, char** argv) {
             close(stg_fd);
             return EXIT_FAILURE;
         }
-        close(crd_fd);
+        printf("Ricevuto messaggio %s", buffer);
+        close(stg_fd);
         return EXIT_SUCCESS;
 
     case CMD_LIST:

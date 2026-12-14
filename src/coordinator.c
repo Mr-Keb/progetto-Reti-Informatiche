@@ -160,7 +160,10 @@ int main(int argc, char** argv) {
                     
                     case CMD_STORED:
                         //interazione per lo storing dei file
-                        
+                        printf("ricevuto messaggio %s", buffer);
+                        prepare_cmd(c, "ACK\n");
+                        FD_CLR(i, &master_read);
+                        FD_SET(i, &master_write);
                         break;
                     
                     case CMD_GET:

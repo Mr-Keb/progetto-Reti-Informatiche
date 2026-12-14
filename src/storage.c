@@ -226,9 +226,34 @@ int main(int argc, char** argv) {
                 }
 
                 //dico al coordinatore che ho conservato il file
-                if (send_cmd(&c_crd, "STORED %s %s", tokens[1], tokens[2]) == -1) {
+                if (send_cmd(&c_crd, "STORED %s %s\n", tokens[1], tokens[2]) == -1) {
                     close(c_crd.fd);
                     return EXIT_FAILURE;
+                }
+
+                //attendo l'ACK
+                ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer));
+                if (ret == -1) {
+                    perror("recv");
+                    close(new_fd);
+                    continue;
+                } else if (ret == 0) {
+                    fprintf(stderr, "socket del client chiuso prematuramente\n");
+                    close(new_fd);
+                    continue;
+                }
+
+                if (strcmp("ACK\n", crd_buffer) != 0) {
+                    printf("ricevuto messaggio di errore %s", crd_buffer);
+                    close(c_crd.fd);
+                    return EXIT_FAILURE;
+                }
+                printf("ricevuto %s", crd_buffer);
+                
+                if (send_cmd(&c_clt, "STORED %s %s\n", tokens[1], tokens[2]) == -1) {
+                    perror("send STORED to client");
+                    close(new_fd);
+                    continue;
                 }
                 break;
             
