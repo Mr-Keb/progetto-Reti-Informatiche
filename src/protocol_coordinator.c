@@ -225,3 +225,22 @@ int recv_nonblock(des_conn* c, char* buf, size_t size) {
 int has_mess(des_conn* c, char* buf, size_t size) {
     return extract_message(c, buf, size);
 }
+
+int inserisci_in_memoria(des_conn* c, const char* name, size_t size) {
+    for (int i = 0; i < MAX_STORAGE; i++) {
+        if (stgs[i].fd != c->fd) continue;
+
+        //storage trovato correttamente, aggiorno files
+        files[stgs[i].indexes].active = 1;
+        files[stgs[i].indexes].stg_id = stgs[i].id;
+        files[stgs[i].indexes].file_size = size;
+        strcpy(files[stgs[i].indexes].remote_name, name);
+        
+        //aggiorno stgs
+        stgs[i].file_indexes[stgs[i].indexes++] = files_in_mem;
+        files_in_mem++;
+        return 0;
+    }
+
+    return -1;
+}

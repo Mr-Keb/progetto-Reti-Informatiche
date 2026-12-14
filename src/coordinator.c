@@ -162,6 +162,10 @@ int main(int argc, char** argv) {
                         //interazione per lo storing dei file
                         printf("ricevuto messaggio %s", buffer);
                         prepare_cmd(c, "ACK\n");
+                        if (inserisci_in_memoria(c, tokens[1], atoi(tokens[2])) == -1) {
+                            close(c->fd);
+                            continue;
+                        }
                         FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;

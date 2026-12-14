@@ -51,6 +51,6 @@ int accept_connection(int, struct sockaddr*, socklen_t*);
 void close_connection(des_conn*);
 int recv_nonblock(des_conn*, char*, size_t);
 int has_mess(des_conn*, char*, size_t);
-int register_storage();
+int inserisci_in_memoria(des_conn*, const char*, size_t);
 
 #endif
