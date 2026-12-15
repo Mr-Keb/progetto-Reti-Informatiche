@@ -244,17 +244,27 @@ int has_mess(des_conn* c, char* buf, size_t size) {
 }
 
 int inserisci_in_memoria(des_conn* c, const char* name, size_t size) {
-    for (int i = 0; i < MAX_STORAGE; i++) {
-        if (stgs[i].fd != c->fd) continue;
+    for (size_t i = 0; i < MAX_STORAGE; i++) {
+        if (stgs[i].fd != c->fd || !stgs[i].active) continue;
+        if (files_in_mem >= MAX_FILE) break;
+
+        //trovo il prossimo indice di file da registrare
+        int global_index = -1;
+        for (int j = 0; j < MAX_FILE; j++) {
+            if (!files[j].active) {
+                global_index = j;
+                break;
+            }
+        }
 
         //storage trovato correttamente, aggiorno files
-        files[stgs[i].indexes].active = 1;
-        files[stgs[i].indexes].stg_id = stgs[i].id;
-        files[stgs[i].indexes].file_size = size;
-        strcpy(files[stgs[i].indexes].remote_name, name);
+        files[global_index].active = 1;
+        files[global_index].stg_id = stgs[i].id;
+        files[global_index].file_size = size;
+        strcpy(files[global_index].remote_name, name);
         
         //aggiorno stgs
-        stgs[i].file_indexes[stgs[i].indexes++] = files_in_mem;
+        stgs[i].file_indexes[stgs[i].indexes++] = global_index;
         files_in_mem++;
         return 0;
     }

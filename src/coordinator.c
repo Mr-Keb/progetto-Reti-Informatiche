@@ -163,7 +163,8 @@ int main(int argc, char** argv) {
                         printf("ricevuto messaggio %s", buffer);
                         prepare_cmd(c, "ACK\n");
                         if (inserisci_in_memoria(c, tokens[1], atoi(tokens[2])) == -1) {
-                            close(c->fd);
+                            close_connection(c);
+                            FD_CLR(i, &master_read);
                             continue;
                         }
                         FD_CLR(i, &master_read);
@@ -187,7 +188,36 @@ int main(int argc, char** argv) {
                             continue;
                         }
 
-                        
+                        //cerco il file e lo storage associato
+                        int storage_id = 0, storage_port = 0, file_size = 0;
+                        for (size_t i = 0; i < MAX_FILE; i++) {
+                            if (files[i].active && strcmp(files[i].remote_name, tokens[1]) == 0) {
+                                file_size = files[i].file_size;
+
+                                //file trovato, trovo lo storage associato
+                                for (size_t j = 0; j < MAX_STORAGE; j++) {
+                                    if (stgs[j].active && stgs[j].id == files[i].stg_id) {
+                                        storage_id = stgs[j].id;
+                                        storage_port = stgs[j].port;
+                                        break;
+                                    }
+                                }
+                                
+                            }
+                        }
+                        //controllo di aver trovato tutto
+                        if (storage_id == 0 || storage_port == 0 || file_size == 0) {
+                            fprintf(stderr, "file o storage non trovati\n");
+                            prepare_cmd(c, "ERR NOT_FOUND\n");
+                            FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
+                            continue;
+                        }
+
+                        //invio il comando FOUND
+                        prepare_cmd(c, "FOUND %d 127.0.0.1 %d %d\n", storage_id, storage_port, file_size);
+                        FD_CLR(i, &master_read);
+                        FD_SET(i, &master_write);
                         break;
                     
                     case CMD_PUT:
@@ -212,6 +242,21 @@ int main(int argc, char** argv) {
                             if (!stgs[j].active) continue;
                             stg_id = stgs[j].id;
                             stg_port = stgs[j].port;
+                            break;
+                        }
+
+                        if (stg_id == 0 && stg_port == 0) {
+                            char* err = "ERR NO_STORAGE\n";
+
+                            //formulo messaggio di errore
+                            strcpy(c->snd_buffer, err);
+                            c->snd_off = 0;
+                            c->snd_len = strlen(c->snd_buffer);
+
+                            fprintf(stderr, "Errore nella richiesta di put, nessuno storage trovato\n");
+                            FD_CLR(i, &master_read);
+                            FD_SET(i, &master_write);
+                            continue;
                         }
 
                         //preparo la risposta alla put

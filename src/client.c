@@ -82,7 +82,61 @@ int main(int argc, char** argv) {
     switch (get_command_type(argv[2]))
     {
     case CMD_GET:
-        
+        int r = send_cmd(&crd_conn, "GET %s\n", argv[3]);
+        if (r == -1) {
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+
+        //se il coordinator restituisce FOUND parlo con lo storage che mi ha dato
+        r = recv_line(&crd_conn, buffer, sizeof(buffer));
+        if (r == -1) {
+            perror("ricezione dal coordinatore");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        } else if (r == 0) {
+            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
+        printf("ricevute info: %s", buffer);
+        close(crd_fd);
+
+        //controllo il messaggio di FOUND
+        size_t file_size = 0;
+        int g = route_storage(buffer, 1, &file_size);
+        if (g == -1) {
+            return EXIT_FAILURE;
+        }
+
+        //se non è errore mi sposto verso lo storage
+        strg_addr.sin_port = htons(g);
+        if (connect(stg_fd, (struct sockaddr*) &strg_addr, sizeof(strg_addr)) == -1) {
+            perror("connect allo storage");
+            return EXIT_FAILURE;
+        }
+        printf("connessione allo storage riuscita\n");
+
+        //invio il comando allo storage
+        des_conn_init(&stg_conn, stg_fd);
+        r = send_cmd(&stg_conn, "DOWNLOAD %s\n", argv[3]);
+        if (r == -1) {
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        printf("inviato comando di get\n");
+
+        //attendo il messaggio DATA <file_size>
+        r = recv_line(&crd_conn, buffer, sizeof(buffer));
+        if (r == -1) {
+            perror("ricezione dal coordinatore");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        } else if (r == 0) {
+            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
+            close(crd_fd);
+            return EXIT_FAILURE;
+        }
         close(crd_fd);
         return EXIT_SUCCESS;
     
@@ -95,7 +149,7 @@ int main(int argc, char** argv) {
         }
 
         //la size del file è buona, formo il messaggio di put per il coordinatore
-        int r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], sz);
+        r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], sz);
         if (r == -1) {
             close(crd_fd);
             return EXIT_FAILURE;
