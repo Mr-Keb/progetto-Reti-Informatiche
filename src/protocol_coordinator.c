@@ -68,8 +68,27 @@ int prepare_cmd(des_conn* c, const char* command, ...) {
     return SEND_COMPLETE;
 }
 
+int compare_files(const void* a, const void* b) {
+    const file_des* fa = *(const file_des**)a;
+    const file_des* fb = *(const file_des**)b;
+
+    return strcmp(fa->remote_name, fb->remote_name);
+}
+
 int prepare_list(des_conn* c, size_t size) {
     c->snd_len = c->snd_off = 0;
+
+    file_des* sorted_files[MAX_FILE];
+    size_t n_files = 0;
+    for (size_t i = 0; i < MAX_FILE; i++) {
+        if (!files[i].active) continue;
+
+        sorted_files[n_files++] = &files[i]; 
+    }
+
+    //ordino l'array e preparo la lista
+    qsort(sorted_files, n_files, sizeof(file_des*), compare_files);
+
     int ret = snprintf(c->snd_buffer, size, "FILES %u\n", files_in_mem);
 
     if (ret < 0 || (size_t)ret >= size) {
@@ -78,11 +97,9 @@ int prepare_list(des_conn* c, size_t size) {
     }
 
     c->snd_len += (size_t)ret;
-    for (size_t i = 0; i < MAX_FILE; i++) {
-        if (!files[i].active) continue;
-
+    for (size_t i = 0; i < n_files; i++) {
         // formatto in un messaggio unico
-        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "FILE %s %lu %u\n", files[i].remote_name, files[i].file_size, files[i].stg_id);
+        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "FILE %s %lu %u\n", sorted_files[i]->remote_name, sorted_files[i]->file_size, sorted_files[i]->stg_id);
         if (ret < 0 || (size_t)ret >= size - c->snd_len) {
             fprintf(stderr, "Errore nella formazione del messaggio\n");
             return SEND_ERROR;

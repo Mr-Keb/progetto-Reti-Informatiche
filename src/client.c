@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
     switch (get_command_type(argv[2]))
     {
     case CMD_GET:
-        /* code */
+        
         close(crd_fd);
         return EXIT_SUCCESS;
     
