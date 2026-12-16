@@ -140,7 +140,12 @@ int main(int argc, char** argv) {
         printf("ricevuto messaggio %s", buffer);
         char* tokens[MAX_ARGS];
         split_message(buffer, tokens);
-        if (strcmp(tokens[1], (char*)file_size) != 0) {
+        if (strcmp(tokens[0], "DATA") != 0) {
+            fprintf(stderr, "comando non riconosciuto\n");
+            send_cmd(&stg_conn, "ERR BAD_REQUEST\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }else if (atoi(tokens[1]) != (int)file_size) {
             fprintf(stderr, "size coordinator e storage non coincidono\n");
             send_cmd(&stg_conn, "ERR INVALID_SIZE\n");
             close(stg_fd);

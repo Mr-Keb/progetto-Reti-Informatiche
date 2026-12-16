@@ -282,6 +282,14 @@ int main(int argc, char** argv) {
                     close(new_fd);
                     continue;
                 }
+                //invio il file
+                uint32_t s = send_file(&c_clt, path, file_size);
+                if (s != OK) {
+                    fprintf(stderr, "errore nell'invio del file %s", err_to_str(s));
+                    close(new_fd);
+                    return EXIT_FAILURE;
+                }
+                printf("File inviato per intero\n");
                 break;
             default:
                 break;
