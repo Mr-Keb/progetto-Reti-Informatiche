@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
         }
 
         char path[512];
-        snprintf(path, sizeof(path), "%s.part", argv[3]);
+        snprintf(path, sizeof(path), "%s.part", argv[4]);
         err = recv_file(&stg_conn, path, argv[3], file_size);
         if (err != OK) {
             send_cmd(&stg_conn, "%s", err_to_str(err));
