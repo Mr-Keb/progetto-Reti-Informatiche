@@ -33,6 +33,7 @@ typedef struct {
 
 void des_conn_init(des_conn*, int);
 int send_cmd(des_conn*, const char*, ...) __attribute__((format(printf, 2, 3)));
+int recv_exact(des_conn*, void*, size_t);
 ssize_t recv_line(des_conn*, char*, size_t);
 ssize_t send_all(des_conn*);
 uint32_t control_remote_name(const char*);

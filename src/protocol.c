@@ -83,6 +83,44 @@ void des_conn_init(des_conn* c, int fd) {
     c->snd_off = 0;
 }
 
+int recv_exact(des_conn* c, void* buffer, size_t size) {
+    if (!c || !c->active || c->fd < 0 || !buffer)
+        return -1;
+
+    char* dest = buffer;
+    size_t received = 0;
+
+    // 1. Consumo prima i byte già presenti nel buffer
+    if (c->rec_len > 0) {
+        size_t take = c->rec_len < size ? c->rec_len : size;
+
+        memcpy(dest, c->rec_buffer, take);
+        c->rec_len -= take;
+        memmove(c->rec_buffer, c->rec_buffer + take, c->rec_len);
+        received += take;
+    }
+
+    // 2. Ricevo dal socket solamente i byte mancanti
+    while (received < size) {
+        ssize_t ret = recv(c->fd, dest + received, size - received, 0);
+
+        if (ret == -1) {
+            if (errno == EINTR)
+                continue;
+
+            perror("recv");
+            return -1;
+        } else if (ret == 0) {
+            fprintf(stderr, "Connessione chiusa durante la ricezione\n");
+            return -1;
+        }
+
+        received += (size_t)ret;
+    }
+
+    return 0;
+}
+
 //verrà usato da client e storage per attendere i messagi da parte del coordinator e per la comunicazione tra loro
 ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
     while (1) {
@@ -90,26 +128,39 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
         char* c = memchr(s->rec_buffer, '\n', s->rec_len);
         if (c != NULL) {
             //ho ricevuto almeno un messaggio intero, ricordo la lunghezza includendo '\n'
-            ssize_t line_len = (c - s->rec_buffer) + 1;
-            if (line_len >= (ssize_t)max_len) return -1;
+            ssize_t line_len = (c - s->rec_buffer);
+            if (line_len + 1 > (ssize_t)max_len) return -1;
 
             //scrivo il messaggio fino a \n nel buffer di uscita
             memcpy(buffer, s->rec_buffer, line_len);
             buffer[line_len] = '\0';
 
             //sposto in cima la buffer i byte da conservare per il prossimo messaggio, successivi a '\n'
-            s->rec_len -= line_len;
-            memmove(s->rec_buffer, c + 1, s->rec_len);
-            return line_len;
+            s->rec_len -= line_len + 1;
+            memmove(s->rec_buffer, s->rec_buffer + line_len + 1, s->rec_len);
+            return 0;
         }
 
         //nessun '\n' trovato, se il buffer è già pieno la riga è troppo lunga
-        if (s->rec_len >= sizeof(s->rec_buffer)) return -1;
+        // devo ricevere altri byte
+        size_t available = sizeof(s->rec_buffer) - s->rec_len;
 
-        //leggo il messaggio in arrivo al socket
-        int ret = recv(s->fd, s->rec_buffer + s->rec_len, sizeof(s->rec_buffer) - s->rec_len, 0);
-        if (ret == -1) return -1;
-        if (ret == 0) return (s->rec_len == 0) ? 0 : -1;    //se len è 0 è pulito, altrimenti la stringa è troncata
+        if (available == 0) {
+            fprintf(stderr, "Buffer di ricezione pieno senza newline\n");
+            return -1;
+        }
+
+        ssize_t ret = recv(s->fd, s->rec_buffer + s->rec_len, available, 0);
+
+        if (ret == -1) {
+            if (errno == EINTR)
+                continue;
+
+            perror("recv");
+            return -1;
+        }
+
+        if (ret == 0) return -1;
         s->rec_len += (size_t)ret;
     }
 }
@@ -206,27 +257,34 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
         return ERR_IO;
     }
 
-    ssize_t recvd = 0;
+    size_t recvd = 0;
     char buffer[MAX_CHUNK_LEN];
-    while ((size_t)recvd < size) {
+    while (recvd < size) {
         size_t remaining = size - recvd;
-        ssize_t to_write = (remaining < sizeof(buffer)) ? remaining : sizeof(buffer);
+        size_t to_write = (remaining < sizeof(buffer)) ? remaining : sizeof(buffer);
 
         //voglio ricevere esattamente to_write byte
-        size_t chunk_recv = 0;
-        while (chunk_recv < (size_t)to_write) {
-            ssize_t ret = recv(c->fd, buffer + chunk_recv, to_write - chunk_recv, 0);
-            if (ret <= 0) {
+        if (recv_exact(c, buffer, to_write) == -1) {
+            close(fd);
+            return ERR_IO;
+        }
+
+        //scrivo tutti i byte ricevuti
+        size_t written = 0;
+        while (written < to_write) {
+            ssize_t ret = write(fd, buffer + written, to_write - written);
+            if (ret == -1) {
+                if (errno == EINTR)
+                    continue;
+
+                perror("write");
+                close(fd);
+                return ERR_IO;
+            } else if (ret == 0) {
                 close(fd);
                 return ERR_IO;
             }
-
-            chunk_recv += ret;
-        }
-
-        if (write(fd, buffer, to_write) != to_write) {
-            close(fd);
-            return ERR_IO;
+            written += (size_t)ret;
         }
 
         recvd += to_write;

@@ -138,6 +138,8 @@ int main(int argc, char** argv) {
             return EXIT_FAILURE;
         }
         printf("ricevuto messaggio %s", buffer);
+
+        //controllo la correttezza dei campi ricevuti
         char* tokens[MAX_ARGS];
         split_message(buffer, tokens);
         if (strcmp(tokens[0], "DATA") != 0) {
@@ -156,9 +158,8 @@ int main(int argc, char** argv) {
         snprintf(path, sizeof(path), "%s.part", argv[3]);
         err = recv_file(&stg_conn, path, argv[3], file_size);
         if (err != OK) {
-            char* msg = err_to_str(err);
+            send_cmd(&stg_conn, "%s", err_to_str(err));
             remove(path);
-            send_cmd(&stg_conn, "%s", msg);
             close(stg_fd);
             return EXIT_FAILURE;
         }
