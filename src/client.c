@@ -94,10 +94,6 @@ int main(int argc, char** argv) {
             perror("ricezione dal coordinatore");
             close(crd_fd);
             return EXIT_FAILURE;
-        } else if (r == 0) {
-            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
-            close(crd_fd);
-            return EXIT_FAILURE;
         }
         printf("ricevute info: %s", buffer);
         close(crd_fd);
@@ -130,10 +126,6 @@ int main(int argc, char** argv) {
         r = recv_line(&stg_conn, buffer, sizeof(buffer));
         if (r == -1) {
             perror("ricezione dal coordinatore");
-            close(crd_fd);
-            return EXIT_FAILURE;
-        } else if (r == 0) {
-            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
             close(crd_fd);
             return EXIT_FAILURE;
         }
@@ -188,10 +180,6 @@ int main(int argc, char** argv) {
             perror("ricezione dal coordinatore");
             close(crd_fd);
             return EXIT_FAILURE;
-        } else if (r == 0) {
-            fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
-            close(crd_fd);
-            return EXIT_FAILURE;
         }
         printf("ricevute info: %s", buffer);
 
@@ -229,10 +217,6 @@ int main(int argc, char** argv) {
             perror("ricezione dallo storage");
             close(stg_fd);
             return EXIT_FAILURE;
-        } else if (r == 0) {
-            fprintf(stderr, "Socket dello storage chiuso prematuramente\n");
-            close(stg_fd);
-            return EXIT_FAILURE;
         }
         printf("ricevuto comando: %s", buffer);
 
@@ -256,10 +240,6 @@ int main(int argc, char** argv) {
             perror("ricezione dallo storage");
             close(stg_fd);
             return EXIT_FAILURE;
-        } else if (r == 0) {
-            fprintf(stderr, "Socket dello storage chiuso prematuramente\n");
-            close(stg_fd);
-            return EXIT_FAILURE;
         }
         printf("Ricevuto messaggio %s", buffer);
         close(stg_fd);
@@ -277,10 +257,6 @@ int main(int argc, char** argv) {
             ret = recv_line(&crd_conn, buffer, sizeof(buffer));
             if (ret == -1) {
                 perror("ricezione dal coordinatore");
-                close(crd_fd);
-                return EXIT_FAILURE;
-            } else if (ret == 0) {
-                fprintf(stderr, "Socket del coordinatore chiuso prematuramente\n");
                 close(crd_fd);
                 return EXIT_FAILURE;
             }

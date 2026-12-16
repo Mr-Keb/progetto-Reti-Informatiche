@@ -128,16 +128,16 @@ ssize_t recv_line(des_conn* s, char* buffer, size_t max_len) {
         char* c = memchr(s->rec_buffer, '\n', s->rec_len);
         if (c != NULL) {
             //ho ricevuto almeno un messaggio intero, ricordo la lunghezza includendo '\n'
-            ssize_t line_len = (c - s->rec_buffer);
-            if (line_len + 1 > (ssize_t)max_len) return -1;
+            ssize_t line_len = (c - s->rec_buffer) + 1;
+            if (line_len >= (ssize_t)max_len) return -1;
 
             //scrivo il messaggio fino a \n nel buffer di uscita
             memcpy(buffer, s->rec_buffer, line_len);
             buffer[line_len] = '\0';
 
             //sposto in cima la buffer i byte da conservare per il prossimo messaggio, successivi a '\n'
-            s->rec_len -= line_len + 1;
-            memmove(s->rec_buffer, s->rec_buffer + line_len + 1, s->rec_len);
+            s->rec_len -= line_len;
+            memmove(s->rec_buffer, s->rec_buffer + line_len, s->rec_len);
             return 0;
         }
 

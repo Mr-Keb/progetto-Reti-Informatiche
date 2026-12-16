@@ -125,9 +125,6 @@ int main(int argc, char** argv) {
             if (ret == -1) {
                 perror("Errore nella recv crd");
                 return EXIT_FAILURE;
-            } else if (ret == 0) {
-                fprintf(stderr, "Errore nella rcv crd: socket chiuso prematuramente\n");
-                return EXIT_FAILURE;
             }
             
             switch (get_command_type(crd_buffer)) {
@@ -175,10 +172,6 @@ int main(int argc, char** argv) {
             ret = recv_line(&c_clt, clt_buffer, sizeof(clt_buffer));
             if (ret == -1) {
                 perror("recv");
-                close(new_fd);
-                continue;
-            } else if (ret == 0) {
-                fprintf(stderr, "socket del client chiuso prematuramente\n");
                 close(new_fd);
                 continue;
             }
@@ -236,10 +229,6 @@ int main(int argc, char** argv) {
                 ret = recv_line(&c_crd, crd_buffer, sizeof(crd_buffer));
                 if (ret == -1) {
                     perror("recv");
-                    close(new_fd);
-                    continue;
-                } else if (ret == 0) {
-                    fprintf(stderr, "socket del client chiuso prematuramente\n");
                     close(new_fd);
                     continue;
                 }
