@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
         printf("inviato comando di get\n");
 
         //attendo il messaggio DATA <file_size>
-        r = recv_line(&crd_conn, buffer, sizeof(buffer));
+        r = recv_line(&stg_conn, buffer, sizeof(buffer));
         if (r == -1) {
             perror("ricezione dal coordinatore");
             close(crd_fd);
@@ -137,7 +137,28 @@ int main(int argc, char** argv) {
             close(crd_fd);
             return EXIT_FAILURE;
         }
-        close(crd_fd);
+        printf("ricevuto messaggio %s", buffer);
+        char* tokens[MAX_ARGS];
+        split_message(buffer, tokens);
+        if (strcmp(tokens[1], (char*)file_size) != 0) {
+            fprintf(stderr, "size coordinator e storage non coincidono\n");
+            send_cmd(&stg_conn, "ERR INVALID_SIZE\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+
+        char path[512];
+        snprintf(path, sizeof(path), "%s.part", argv[3]);
+        err = recv_file(&stg_conn, path, argv[3], file_size);
+        if (err != OK) {
+            char* msg = err_to_str(err);
+            remove(path);
+            send_cmd(&stg_conn, "%s", msg);
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        printf("file ricevuto correttamente\n");
+        close(stg_fd);
         return EXIT_SUCCESS;
     
     case CMD_PUT:

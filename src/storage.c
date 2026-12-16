@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
                 break;
             
             case CMD_ACK:
-                if (strcmp("ACK", crd_buffer) != 0) {
+                if (strcmp("ACK\n", crd_buffer) != 0) {
                     fprintf(stderr, "errore nella ricezione dell'ACK\n");
                     close(stg_crd_fd);
                     return EXIT_FAILURE;
@@ -221,6 +221,7 @@ int main(int argc, char** argv) {
                 uint32_t f = recv_file(&c_clt, path, tokens[1], atoi(tokens[2]));
                 if (f != OK) {
                     send_cmd(&c_clt, "%s", err_to_str(f));
+                    remove(path);
                     close(c_clt.fd);
                     continue;
                 }
@@ -255,12 +256,33 @@ int main(int argc, char** argv) {
                     close(new_fd);
                     continue;
                 }
+
+                //inserisco il file in memoria
+                files[n_files].active = 1;
+                files[n_files].file_size = atoi(tokens[2]);
+                strcpy(files[n_files].remote_name, tokens[1]);
+                n_files++;
                 break;
             
             case CMD_DOWNLOAD:
-                
+                //DOWNLOAD <remote_name>, trovo il file e ne estraggo le statistiche
+                snprintf(path, sizeof(path), "%s/%s", argv[3], tokens[1]);
+                size_t file_size = 0;
+                uint32_t err = find_file_size(path, &file_size);
+                if (err != OK) {
+                    fprintf(stderr, "errore sul file\n");
+                    send_cmd(&c_clt, "%d", err);
+                    close(new_fd);
+                    continue;
+                }
+
+                //se tutto ok invio il comando DATA <size>
+                if (send_cmd(&c_clt, "DATA %ld\n", file_size) == -1) {
+                    perror("DATA al client");
+                    close(new_fd);
+                    continue;
+                }
                 break;
-            
             default:
                 break;
             }

@@ -11,6 +11,9 @@
 #include "protocol.h"
 #include "protocol_storage.h"
 
+int n_files = 0;
+file_des files[MAX_FILE];
+
 int directory_validator(const char* storage_dir) {
     struct stat st;
     if (stat(storage_dir, &st) == -1) {
@@ -73,3 +76,10 @@ uint32_t validate_client(int n_arg, char** args) {
     return OK;
 }
 
+uint32_t find_file_size(const char* file_name, size_t* size) {
+    struct stat st;
+
+    if (stat(file_name, &st) == -1 || !S_ISREG(st.st_mode)) return ERR_NOT_FOUND;
+    *size = st.st_size;
+    return OK;
+}

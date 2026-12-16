@@ -189,10 +189,11 @@ int main(int argc, char** argv) {
                         }
 
                         //cerco il file e lo storage associato
-                        int storage_id = 0, storage_port = 0, file_size = 0;
+                        int storage_id = 0, storage_port = 0, file_size = 0, found = 0;
                         for (size_t i = 0; i < MAX_FILE; i++) {
                             if (files[i].active && strcmp(files[i].remote_name, tokens[1]) == 0) {
                                 file_size = files[i].file_size;
+                                found = 1;
 
                                 //file trovato, trovo lo storage associato
                                 for (size_t j = 0; j < MAX_STORAGE; j++) {
@@ -206,16 +207,26 @@ int main(int argc, char** argv) {
                             }
                         }
                         //controllo di aver trovato tutto
-                        if (storage_id == 0 || storage_port == 0 || file_size == 0) {
+                        if (storage_id == 0 || found == 0) {
                             fprintf(stderr, "file o storage non trovati\n");
-                            prepare_cmd(c, "ERR NOT_FOUND\n");
+                            int ret = prepare_cmd(c, "ERR NOT_FOUND\n");
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
                             FD_CLR(i, &master_read);
                             FD_SET(i, &master_write);
                             continue;
                         }
 
                         //invio il comando FOUND
-                        prepare_cmd(c, "FOUND %d 127.0.0.1 %d %d\n", storage_id, storage_port, file_size);
+                        int ret = prepare_cmd(c, "FOUND %d 127.0.0.1 %d %d\n", storage_id, storage_port, file_size);
+                        if (ret == SEND_ERROR) {
+                            close_connection(c);
+                            FD_CLR(i, &master_read);
+                            continue;
+                        }
                         FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;
@@ -260,7 +271,7 @@ int main(int argc, char** argv) {
                         }
 
                         //preparo la risposta alla put
-                        int ret = prepare_cmd(c, "STORE %u 127.0.0.1 %u\n", stg_id, stg_port);
+                        ret = prepare_cmd(c, "STORE %u 127.0.0.1 %u\n", stg_id, stg_port);
                         if (ret == SEND_ERROR) {
                             close_connection(c);
                             FD_CLR(i, &master_read);
