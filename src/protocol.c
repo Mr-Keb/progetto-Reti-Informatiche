@@ -251,7 +251,7 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
     uint32_t v = control_remote_name(name);
     if (v != OK) return v;
 
-    int fd = open(path, O_WRONLY | O_CREAT, 0600);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd == -1) {
         perror("open");
         return ERR_IO;
