@@ -24,14 +24,36 @@ uint32_t files_in_mem = 0;
 des_conn connections[FD_SETSIZE] = {0};
 
 uint32_t validate_client(int n_arg, char* args) {
-    if ((strncmp(args, "PUT", 3) || n_arg != 3) && (strncmp(args, "GET", 3) || n_arg != 2) && (strncmp(args, "LIST", 4) || n_arg != 1)) {
-        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
-        return ERR_BAD_REQUEST;
-    }
+    //PUT <remote_name> <size>
+    //GET <remote_name>
+    //LIST
+    char* tokens[MAX_ARGS];
+    split_message(args, tokens);
 
-    //if (strncmp(args, "PUT", 3))
+    if (strcmp(tokens[0], "PUT") == 0 && n_arg == 3) {
+        uint32_t err = control_remote_name(tokens[1]);
+        if (err != OK) return err;
+        if (atoi(tokens[2]) < 0 || atoi(tokens[2]) > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+        
+        //controllo se il file esiste già
+        for (int i = 0; i < MAX_FILE; i++) {
+            //file trovato
+            if (files[i].active && strcmp(files[i].remote_name, tokens[1]) == 0) return ERR_FILE_EXISTS;
+        }
+        return OK;
+    } else if (strcmp(tokens[0], "GET") == 0 && n_arg == 2) {
+        uint32_t err = control_remote_name(tokens[1]);
+        if (err != OK) return err;
+        
+        //controllo se il file esiste
+        for (int i = 0; i < MAX_FILE; i++) {
+            //file trovato
+            if (files[i].active && strcmp(files[i].remote_name, tokens[1]) == 0) return OK;
+        }
+        return ERR_NOT_FOUND;
+    } else if (strcmp(tokens[0], "LIST") == 0 && n_arg == 1) return OK;
 
-    return OK;
+    return ERR_BAD_REQUEST;
 }
 
 int parse_storage_port(const char* buf, uint32_t* port) {

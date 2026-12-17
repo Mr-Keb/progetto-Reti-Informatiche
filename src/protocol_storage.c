@@ -46,10 +46,6 @@ int is_part(const char* name) {
     return strcmp(name + (len - suff_len), suff) == 0;
 }
 
-void clean_directory(const char* dir) {
-    
-}
-
 int parse_storage_id(const char* buf, uint32_t* stg_id) {
     if (sscanf(buf, "%u", stg_id) != 1) return -1;
 
@@ -66,14 +62,23 @@ int validate_registration(const char* buf) {
 }
 
 uint32_t validate_client(int n_arg, char** args) {
-    if ((strcmp(args[0], "DOWNLOAD") || n_arg != 2) && (strcmp(args[0], "UPLOAD") || n_arg != 3)) {
-        fprintf(stderr, "Comando non riconosciuto o numero di argomenti scorretto\n");
-        return ERR_BAD_REQUEST;
-    }
-
+    //UPLOAD <remote_name> <size>
+    //DOWNLOAD <remote_name>
     //devo controllare se il remote_name è già presente nello storage
-
-    return OK;
+    if (strcmp(args[0], "UPLOAD") == 0 && n_arg == 3) {
+        for (int i = 0; i < MAX_FILE; i++) {
+            if (files[i].active && strcmp(files[i].remote_name, args[1]) == 0) return ERR_FILE_EXISTS;
+        }
+        return OK;
+    } else if (strcmp(args[0], "DOWNLOAD") == 0 && n_arg == 2) {
+        //controllo l'esistenza del file
+        for (int i = 0; i < MAX_FILE; i++) {
+            if (files[i].active && strcmp(files[i].remote_name, args[1]) == 0) return OK;
+        }
+        return ERR_NOT_FOUND;
+    } 
+    
+    return ERR_BAD_REQUEST;
 }
 
 uint32_t find_file_size(const char* file_name, size_t* size) {
