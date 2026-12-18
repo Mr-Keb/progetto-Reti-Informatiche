@@ -259,9 +259,11 @@ int main(int argc, char** argv) {
                         uint32_t stg_id = 0, stg_port = 0;
                         for (int j = 0; j < MAX_STORAGE; j++) {
                             if (!stgs[j].active) continue;
-                            stg_id = stgs[j].id;
-                            stg_port = stgs[j].port;
-                            break;
+
+                            if (stg_id == 0 || stgs[j].id < stg_id) {
+                                stg_id = stgs[j].id;
+                                stg_port = stgs[j].port;
+                            }
                         }
 
                         if (stg_id == 0 && stg_port == 0) {
@@ -306,6 +308,10 @@ int main(int argc, char** argv) {
                         }
                         //stampa degli storage presenti con relativi file
                         printf("ricevuto comando: %s", buffer);
+
+                        //preparo le variabili per la costruzione della lista
+                        c->list_next = 0;
+                        c->list_active = 1;
                         //viene automaticamente validato quando faccio l'estrazione del comando
                         ret = prepare_list(c, MAX_LINE_LEN);
                         if (ret == SEND_ERROR) {
@@ -354,6 +360,27 @@ int main(int argc, char** argv) {
                     FD_CLR(i, &master_write);
                     //se ho errore chiudo tutto
                     if (strncmp(copy, "ERR", 3) == 0) {
+                        close_connection(c);
+                        FD_CLR(i, &master_read);
+                        continue;
+                    }
+
+                    if (c->list_active) {
+                        //sto inviando una lista, se non è ultimo blocco continuo a preparare la lista
+                        if (!c->last_list_chunk) {
+                            int ret = prepare_list(c, sizeof(c->snd_buffer));
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
+                        
+                            FD_SET(i, &master_write);
+                            continue;
+                        }
+
+                        //ho inviato anche END, posso smettere di inviare la lista
+                        c->list_active = 0;
                         close_connection(c);
                         FD_CLR(i, &master_read);
                         continue;

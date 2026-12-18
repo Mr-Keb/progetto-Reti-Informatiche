@@ -17,10 +17,18 @@ typedef enum {
 typedef struct {
     int fd;
     int active;                         //indica se la connessione è attiva
+    
+    //campi usati dallo storage
     int is_storage;
     int in_mem;                         //indica se uno storage è già in memoria
     uint32_t pending_port;              //porta da usare in caso fosse storage
 
+    //campi usati dal client per list
+    size_t list_next;
+    int list_active;
+    int last_list_chunk;
+
+    //campi comuni
     //ricezione
     char rec_buffer[MAX_LINE_LEN];      //contiene il messaggio ricevuto
     size_t rec_len;                     //byte validi in rec_buffer

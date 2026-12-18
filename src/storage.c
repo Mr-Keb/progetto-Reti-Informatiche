@@ -282,7 +282,7 @@ int main(int argc, char** argv) {
                 if (s != OK) {
                     fprintf(stderr, "errore nell'invio del file %s", err_to_str(s));
                     close(new_fd);
-                    return EXIT_FAILURE;
+                    continue;
                 }
                 printf("File inviato per intero\n");
                 break;

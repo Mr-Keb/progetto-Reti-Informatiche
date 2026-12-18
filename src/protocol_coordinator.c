@@ -109,31 +109,38 @@ int prepare_list(des_conn* c, size_t size) {
     //ordino l'array e preparo la lista
     qsort(sorted_files, n_files, sizeof(file_des*), compare_files);
 
-    int ret = snprintf(c->snd_buffer, size, "FILES %u\n", files_in_mem);
-
-    if (ret < 0 || (size_t)ret >= size) {
-        fprintf(stderr, "Errore nella formazione del messaggio\n");
-        return SEND_ERROR;
+    int ret;
+    if (c->list_next == 0) {
+        //devo inviare la lista
+        ret = snprintf(c->snd_buffer, size, "FILES %u\n", files_in_mem);
+        if (ret < 0 || (size_t)ret >= size) {
+            fprintf(stderr, "Errore nella formazione del messaggio\n");
+            return SEND_ERROR;
+        }
+        c->snd_len += (size_t)ret;
     }
 
-    c->snd_len += (size_t)ret;
-    for (size_t i = 0; i < n_files; i++) {
+    while (c->list_next < n_files) {
         // formatto in un messaggio unico
-        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "FILE %s %lu %u\n", sorted_files[i]->remote_name, sorted_files[i]->file_size, sorted_files[i]->stg_id);
+        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "FILE %s %lu %u\n", sorted_files[c->list_next]->remote_name, sorted_files[c->list_next]->file_size, sorted_files[c->list_next]->stg_id);
+        if (ret < 0) {
+            fprintf(stderr, "Errore nella formazione del messaggio\n");
+            return SEND_ERROR;
+        } else if ((size_t)ret >= size - c->snd_len) break;     //prossimo file nel blocco successivo
+
+        c->snd_len += (size_t)ret;
+        c->list_next++;
+    }
+
+    if (c->list_next == n_files) {
+        ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "END\n");
         if (ret < 0 || (size_t)ret >= size - c->snd_len) {
             fprintf(stderr, "Errore nella formazione del messaggio\n");
             return SEND_ERROR;
         }
-
         c->snd_len += (size_t)ret;
+        c->last_list_chunk = 1;
     }
-
-    ret = snprintf(c->snd_buffer + c->snd_len, size - c->snd_len, "END\n");
-    if (ret < 0 || (size_t)ret >= size - c->snd_len) {
-        fprintf(stderr, "Errore nella formazione del messaggio\n");
-        return SEND_ERROR;
-    }
-    c->snd_len += (size_t)ret;
     return SEND_COMPLETE;
 }
 
