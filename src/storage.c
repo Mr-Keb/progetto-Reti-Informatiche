@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <signal.h>
 #include "const.h"
 #include "protocol.h"
 #include "protocol_storage.h"
@@ -21,6 +22,11 @@ int main(int argc, char** argv) {
     if (argc != 4) {
         fprintf(stderr, "Troppi o pochi argomenti; uso corretto:\n");
         fprintf(stderr, "%s <coordinator_port> <storage_port> <storage_directory>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+        perror("signal SIGPIPE");
         return EXIT_FAILURE;
     }
 

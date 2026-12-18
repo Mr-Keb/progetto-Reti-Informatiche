@@ -23,12 +23,10 @@ uint32_t files_in_mem = 0;
 
 des_conn connections[FD_SETSIZE] = {0};
 
-uint32_t validate_client(int n_arg, char* args) {
+uint32_t validate_client(int n_arg, char** tokens) {
     //PUT <remote_name> <size>
     //GET <remote_name>
     //LIST
-    char* tokens[MAX_ARGS];
-    split_message(args, tokens);
 
     if (strcmp(tokens[0], "PUT") == 0 && n_arg == 3) {
         uint32_t err = control_remote_name(tokens[1]);
@@ -147,6 +145,7 @@ int handle_send (des_conn* c) {
         if (ret == -1) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) return SEND_INCOMPLETE;
             if (errno == EINTR) continue;
+            if (errno == EPIPE) return SEND_CLOSED;
             return SEND_ERROR;
         } else if (ret == 0) return SEND_CLOSED;
         

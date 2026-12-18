@@ -9,6 +9,7 @@
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include "const.h"
 #include "protocol.h"
 #include "protocol_coordinator.h"
@@ -22,6 +23,11 @@ int main(int argc, char** argv) {
     if (argc != 2) {
         fprintf(stderr, "Troppi o pochi argomenti; uso corretto:\n");
         fprintf(stderr, "%s <coordinator_port>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+        perror("signal SIGPIPE");
         return EXIT_FAILURE;
     }
 
@@ -173,7 +179,7 @@ int main(int argc, char** argv) {
                     
                     case CMD_GET:
                         //indirizzamento allo storage corretto
-                        uint32_t err = validate_client(num, buffer);
+                        uint32_t err = validate_client(num, tokens);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
 
@@ -219,6 +225,7 @@ int main(int argc, char** argv) {
                             FD_SET(i, &master_write);
                             continue;
                         }
+                        printf("ricevuto comando: %s", buffer);
 
                         //invio il comando FOUND
                         int ret = prepare_cmd(c, "FOUND %d 127.0.0.1 %d %d\n", storage_id, storage_port, file_size);
@@ -227,12 +234,13 @@ int main(int argc, char** argv) {
                             FD_CLR(i, &master_read);
                             continue;
                         }
+                        printf("inviato comando: FOUND\n");
                         FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;
                     
                     case CMD_PUT:
-                        err = validate_client(num, buffer);
+                        err = validate_client(num, tokens);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
 
@@ -282,7 +290,7 @@ int main(int argc, char** argv) {
                         break;
                     
                     case CMD_LIST:
-                        err = validate_client(num, buffer);
+                        err = validate_client(num, tokens);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
 
