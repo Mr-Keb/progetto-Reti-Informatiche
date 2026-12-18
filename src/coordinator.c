@@ -135,9 +135,12 @@ int main(int argc, char** argv) {
                             char* err_msg = err_to_str(reg);
                             
                             //inserisco il messaggio di errore nel buffer della connessione
-                            strcpy(c->snd_buffer, err_msg);
-                            c->snd_off = 0;
-                            c->snd_len = strlen(c->snd_buffer);
+                            int ret = prepare_cmd(c, "%s", err_msg);
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
                             
                             fprintf(stderr, "Errore nella richiesta di registrazione\n");
                             FD_CLR(i, &master_read);
@@ -167,6 +170,29 @@ int main(int argc, char** argv) {
                     case CMD_STORED:
                         //interazione per lo storing dei file
                         printf("ricevuto messaggio %s", buffer);
+                        if (num != 3) {
+                            int ret = prepare_cmd(c, "ERR BAD_REQUEST\n");
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
+                            FD_CLR(i, &master_read);
+                            continue;
+                        }
+
+                        uint32_t err = validate_stored(tokens);
+                        if (err != OK) {
+                            fprintf(stderr, "errore nella ricezione di STORED\n");
+                            int ret = prepare_cmd(c, "%s", err_to_str(err));
+                            if (ret == SEND_ERROR) {
+                                close_connection(c);
+                                FD_CLR(i, &master_read);
+                                continue;
+                            }
+                            FD_CLR(i, &master_read);
+                            continue;
+                        }
                         prepare_cmd(c, "ACK\n");
                         if (inserisci_in_memoria(c, tokens[1], atoi(tokens[2])) == -1) {
                             close_connection(c);
@@ -179,15 +205,12 @@ int main(int argc, char** argv) {
                     
                     case CMD_GET:
                         //indirizzamento allo storage corretto
-                        uint32_t err = validate_client(num, tokens);
+                        err = validate_client(num, tokens);
                         if (err != OK) {
                             const char* err_msg = err_to_str(err);
 
                             //formulo messaggio di errore
-                            strcpy(c->snd_buffer, err_msg);
-                            c->snd_off = 0;
-                            c->snd_len = strlen(c->snd_buffer);
-
+                            prepare_cmd(c, "%s", err_msg);
                             fprintf(stderr, "Errore nella richiesta di get\n");
                             FD_CLR(i, &master_read);
                             FD_SET(i, &master_write);

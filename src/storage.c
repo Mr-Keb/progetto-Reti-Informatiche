@@ -36,8 +36,10 @@ int main(int argc, char** argv) {
     //lo storage fa da client nella connessione con il coordinator e fa da server nelle connessioni con i client
     int stg_lstn_fd, stg_crd_fd;
     struct sockaddr_in coord_addr, stg_addr;
-    uint32_t coord_port = atoi(argv[1]);
-    uint32_t stg_port = atoi(argv[2]);
+    uint32_t coord_port; 
+    uint32_t stg_port;
+    if (parse_uint(argv[1], MAX_PORT_NUM, &coord_port) != 0) return EXIT_FAILURE;
+    if (parse_uint(argv[2], MAX_PORT_NUM, &stg_port) != 0) return EXIT_FAILURE;
 
     //buffer per la comunicazione con il coordinator
     char crd_buffer[MAX_LINE_LEN];
@@ -155,7 +157,9 @@ int main(int argc, char** argv) {
                 break;
 
             default:
-                break;
+                fprintf(stderr, "ricevuto messaggio sconosciuto dal coordinatore: %s", crd_buffer);
+                close(stg_crd_fd);
+                return EXIT_FAILURE;
             }
             
         }
@@ -223,7 +227,10 @@ int main(int argc, char** argv) {
                 char path[512];
                 snprintf(path, sizeof(path), "%s/%s.part", argv[3], tokens[1]);
                 //ricevo il file
-                uint32_t f = recv_file(&c_clt, path, tokens[1], atoi(tokens[2]));
+                uint32_t file_size;
+                //condizione già controllata prima, faccio solo parsing
+                parse_uint(tokens[2], MAX_FILE_SIZE, &file_size);
+                uint32_t f = recv_file(&c_clt, path, tokens[1], file_size);
                 if (f != OK) {
                     send_cmd(&c_clt, "%s", err_to_str(f));
                     remove(path);
@@ -260,7 +267,8 @@ int main(int argc, char** argv) {
 
                 //inserisco il file in memoria
                 files[n_files].active = 1;
-                files[n_files].file_size = atoi(tokens[2]);
+                parse_uint(tokens[2], MAX_FILE_SIZE, &file_size);
+                files[n_files].file_size = file_size;
                 strcpy(files[n_files].remote_name, tokens[1]);
                 n_files++;
                 break;
@@ -268,8 +276,8 @@ int main(int argc, char** argv) {
             case CMD_DOWNLOAD:
                 //DOWNLOAD <remote_name>, trovo il file e ne estraggo le statistiche
                 snprintf(path, sizeof(path), "%s/%s", argv[3], tokens[1]);
-                size_t file_size = 0;
-                uint32_t err = find_file_size(path, &file_size);
+                size_t file_sz = 0;
+                uint32_t err = find_file_size(path, &file_sz);
                 if (err != OK) {
                     fprintf(stderr, "errore sul file\n");
                     send_cmd(&c_clt, "%s", err_to_str(err));
@@ -278,7 +286,7 @@ int main(int argc, char** argv) {
                 }
 
                 //se tutto ok invio il comando DATA <size>
-                if (send_cmd(&c_clt, "DATA %ld\n", file_size) == -1) {
+                if (send_cmd(&c_clt, "DATA %d\n", file_size) == -1) {
                     perror("DATA al client");
                     close(new_fd);
                     continue;

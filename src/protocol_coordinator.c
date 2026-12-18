@@ -55,6 +55,16 @@ uint32_t validate_client(int n_arg, char** tokens) {
     return ERR_BAD_REQUEST;
 }
 
+uint32_t validate_stored(char** args) {
+    if (strcmp(args[0], "STORED") != 0) return ERR_BAD_REQUEST;
+    uint32_t err = control_remote_name(args[1]);
+    if (err != OK) return err;
+
+    uint32_t file_size;
+    if (parse_uint(args[2], MAX_FILE_SIZE, &file_size) != 0) return ERR_INVALID_SIZE;
+    return OK;
+}
+
 int parse_storage_port(const char* buf, uint32_t* port) {
     uint32_t value;
     if (parse_uint(buf, MAX_PORT_NUM, &value) != 0 || value == 0) return -1;

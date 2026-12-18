@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint16_t coord_port = atoi(argv[1]);
+    uint16_t coord_port;
+    if (parse_uint(argv[1], MAX_PORT_NUM, &coord_port) != 0) return EXIT_FAILURE;
     int crd_fd, stg_fd;
     struct sockaddr_in coord_addr, strg_addr;
     char buffer[MAX_LINE_LEN];
@@ -133,13 +134,26 @@ int main(int argc, char** argv) {
 
         //controllo la correttezza dei campi ricevuti
         char* tokens[MAX_ARGS];
-        split_message(buffer, tokens);
+        int num = split_message(buffer, tokens);
+        if (num != 2) {
+            fprintf(stderr, "comando non riconosciuto\n");
+            send_cmd(&stg_conn, "ERR BAD_REQUEST\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
+        uint32_t stg_size;
+        if (parse_uint(tokens[1], MAX_FILE_SIZE, &stg_size) != 0) {
+            fprintf(stderr, "size non corretta\n");
+            send_cmd(&stg_conn, "ERR INVALID_SIZE\n");
+            close(stg_fd);
+            return EXIT_FAILURE;
+        }
         if (strcmp(tokens[0], "DATA") != 0) {
             fprintf(stderr, "comando non riconosciuto\n");
             send_cmd(&stg_conn, "ERR BAD_REQUEST\n");
             close(stg_fd);
             return EXIT_FAILURE;
-        }else if (atoi(tokens[1]) != (int)file_size) {
+        }else if (stg_size != (int)file_size) {
             fprintf(stderr, "size coordinator e storage non coincidono\n");
             send_cmd(&stg_conn, "ERR INVALID_SIZE\n");
             close(stg_fd);
