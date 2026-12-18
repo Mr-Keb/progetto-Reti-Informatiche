@@ -381,6 +381,7 @@ int main(int argc, char** argv) {
 
                         //ho inviato anche END, posso smettere di inviare la lista
                         c->list_active = 0;
+                        c->last_list_chunk = 0;
                         close_connection(c);
                         FD_CLR(i, &master_read);
                         continue;

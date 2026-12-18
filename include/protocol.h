@@ -39,6 +39,7 @@ typedef struct {
     size_t snd_off;                     //offset del buffer di invio
 } des_conn;
 
+int parse_uint(const char*, uint32_t, uint32_t*);
 void des_conn_init(des_conn*, int);
 int send_cmd(des_conn*, const char*, ...) __attribute__((format(printf, 2, 3)));
 int recv_exact(des_conn*, void*, size_t);

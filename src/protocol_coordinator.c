@@ -29,9 +29,10 @@ uint32_t validate_client(int n_arg, char** tokens) {
     //LIST
 
     if (strcmp(tokens[0], "PUT") == 0 && n_arg == 3) {
+        uint32_t file_size;
         uint32_t err = control_remote_name(tokens[1]);
         if (err != OK) return err;
-        if (atoi(tokens[2]) < 0 || atoi(tokens[2]) > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+        if (parse_uint(tokens[2], MAX_FILE_SIZE, &file_size)) return ERR_INVALID_SIZE;
         
         //controllo se il file esiste già
         for (int i = 0; i < MAX_FILE; i++) {
@@ -55,8 +56,9 @@ uint32_t validate_client(int n_arg, char** tokens) {
 }
 
 int parse_storage_port(const char* buf, uint32_t* port) {
-    if (sscanf(buf, "%u", port) != 1) return -1;
-    if (*port < 1 || *port > 65535) return -1;
+    uint32_t value;
+    if (parse_uint(buf, MAX_PORT_NUM, &value) != 0 || value == 0) return -1;
+    *port = value;
     return 0;
 }
 

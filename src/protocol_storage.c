@@ -64,11 +64,13 @@ int validate_registration(const char* buf) {
 uint32_t validate_client(int n_arg, char** args) {
     //UPLOAD <remote_name> <size>
     //DOWNLOAD <remote_name>
+    if (n_files >= MAX_FILE) return ERR_IO;
     //devo controllare se il remote_name è sia presente nello storage
     if (strcmp(args[0], "UPLOAD") == 0 && n_arg == 3) {
+        uint32_t file_size;
         uint32_t err = control_remote_name(args[1]);
         if (err != OK) return err;
-        if (atoi(args[2]) > MAX_FILE_SIZE) return ERR_INVALID_SIZE;
+        if (parse_uint(args[2], MAX_FILE_SIZE, &file_size)) return ERR_INVALID_SIZE;
         for (int i = 0; i < MAX_FILE; i++) {
             if (files[i].active && strcmp(files[i].remote_name, args[1]) == 0) return ERR_FILE_EXISTS;
         }

@@ -29,6 +29,23 @@ char* err_to_str(uint32_t err) {
     return "UNKNOWN ERROR";
 }
 
+int parse_uint(const char* str, uint32_t max, uint32_t* result) {
+    if (str == NULL || result == NULL || *str == '\0') return -1;
+
+    // Accetto esclusivamente cifre decimali
+    for (const char* p = str; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') return -1;
+    }
+
+    errno = 0;
+    char* endptr;
+    unsigned long long value = strtoull(str, &endptr, 10);
+    if (errno == ERANGE || *endptr != '\0' || value > max) return -1;
+
+    *result = (uint64_t)value;
+    return 0;
+}
+
 ssize_t send_all(des_conn* c) {
     while (c->snd_off < c->snd_len) {
         int ret = send(c->fd, c->snd_buffer + c->snd_off, c->snd_len - c->snd_off, 0);
@@ -77,6 +94,9 @@ void des_conn_init(des_conn* c, int fd) {
     c->active = 1;
     c->is_storage = 0;
     c->pending_port = 0;
+    c->list_next = 0;
+    c->list_active = 0;
+    c->last_list_chunk = 0;
     c->in_mem = 0;
     c->rec_len = 0;
     c->snd_len = 0;
@@ -304,32 +324,47 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
 }
 
 int split_message(char* buf, char** args) {
+    if (buf == NULL || args == NULL) return -1;
+    buf[strlen(buf) - 1] = '\0';
+    if (buf[0] == '\0' || buf[0] == ' ' || buf[strlen(buf)] == ' ') return -1;
+
     int argc = 0;
-    char* saveptr;
-    
-    char* token = strtok_r(buf, " \n", &saveptr);
-
-    while (token != NULL) {
+    char* p = buf;
+    while (*p != '\0') {
+        if (*p == '\t' || *p == '\r') return -1;
         if (argc >= MAX_ARGS) return -1;
+        //inserisco la stringa in una locazione di args
+        args[argc++] = p;
 
-        args[argc] = token;
-        argc++;
-        token = strtok_r(NULL, " \n", &saveptr);
+        //avanzo fino a spazio o fine
+        while (*p != '\0' && *p != ' ') {
+            if (*p == '\t' || *p == '\r' || *p == '\n') return -1;
+            p++;
+        }
+
+        if (*p == '\0') break;
+        
+        //sostituisco spazio con terminatore
+        *p = '\0';
+        p++;
+
+        //rifiuto doppi spazi
+        if (*p == ' ' || *p == '\0') return -1;
     }
-
+    
     return argc;
 }
 
 cmd_type get_command_type(const char* buf) {
-    if (strncmp(buf, "REGISTERED", 10) == 0) return CMD_REGISTERED;
-    if (strncmp(buf, "REGISTER", 8) == 0) return CMD_REGISTER;
-    if (strncmp(buf, "STORED", 6) == 0) return CMD_STORED;
-    if (strncmp(buf, "GET", 3) == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
-    if (strncmp(buf, "PUT", 3) == 0 || strncmp(buf, "put", 3) == 0) return CMD_PUT;
-    if (strncmp(buf, "LIST", 4) == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
-    if (strncmp(buf, "UPLOAD", 6) == 0) return CMD_UPLOAD;
-    if (strncmp(buf, "DOWNLOAD", 8) == 0) return CMD_DOWNLOAD;
-    if (strncmp(buf, "ACK", 3) == 0) return CMD_ACK;
+    if (strcmp(buf, "REGISTERED") == 0) return CMD_REGISTERED;
+    if (strcmp(buf, "REGISTER") == 0) return CMD_REGISTER;
+    if (strcmp(buf, "STORED") == 0) return CMD_STORED;
+    if (strcmp(buf, "GET") == 0 || strncmp(buf, "get", 3) == 0) return CMD_GET;
+    if (strcmp(buf, "PUT") == 0 || strncmp(buf, "put", 3) == 0) return CMD_PUT;
+    if (strcmp(buf, "LIST") == 0 || strncmp(buf, "list", 4) == 0) return CMD_LIST;
+    if (strcmp(buf, "UPLOAD") == 0) return CMD_UPLOAD;
+    if (strcmp(buf, "DOWNLOAD") == 0) return CMD_DOWNLOAD;
+    if (strcmp(buf, "ACK") == 0) return CMD_ACK;
 
     return CMD_INVALID;
 }

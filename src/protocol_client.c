@@ -68,18 +68,21 @@ int route_storage(char* mess, int found, size_t* size) {
         if (num != 5 || strcmp("FOUND", tokens[0]) != 0) return -1;
     }
 
+    uint32_t stg_id, stg_port;
+
     //verifico l'id che sia > 0
-    if (atoi(tokens[1]) <= 0) return -1;
+    if (parse_uint(tokens[1], __UINT32_MAX__, &stg_id) != 0 || stg_id == 0) return -1;
     //controllo IP?
 
     //verifico la porta
-    if (atoi(tokens[3]) <= 0 || atoi(tokens[3]) > MAX_PORT_NUM) return -1;
+    if (parse_uint(tokens[3], MAX_PORT_NUM, &stg_port) != 0 || stg_port == 0) return -1;
 
     //nel caso di FOUND verifico ed estraggo size
+    uint32_t file_size;
     if (found) {
-        if (atoi(tokens[4]) > MAX_FILE_SIZE) return -1;
+        if (parse_uint(tokens[4], MAX_FILE_SIZE, &file_size) != 0) return -1;
         if (size != NULL) *size = atoi(tokens[4]);
     }
 
-    return atoi(tokens[3]);
+    return (int)stg_port;
 }

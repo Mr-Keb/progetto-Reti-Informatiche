@@ -210,7 +210,10 @@ int main(int argc, char** argv) {
                 //UPLOAD <remote_name> <size>
                 //invio READY, ho validato prima
                 int r = send_cmd(&c_clt, "READY\n");
-                if (r == -1) close(new_fd);
+                if (r == -1) {
+                    close(new_fd);
+                    continue;
+                }
                 printf("comando READY inviato con successo\n");
 
                 //creo il path di destinazione
@@ -266,7 +269,7 @@ int main(int argc, char** argv) {
                 uint32_t err = find_file_size(path, &file_size);
                 if (err != OK) {
                     fprintf(stderr, "errore sul file\n");
-                    send_cmd(&c_clt, "%d", err);
+                    send_cmd(&c_clt, "%s", err_to_str(err));
                     close(new_fd);
                     continue;
                 }
