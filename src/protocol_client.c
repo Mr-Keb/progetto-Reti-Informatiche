@@ -81,7 +81,7 @@ int route_storage(char* mess, int found, size_t* size) {
     uint32_t file_size;
     if (found) {
         if (parse_uint(tokens[4], MAX_FILE_SIZE, &file_size) != 0) return -1;
-        if (size != NULL) *size = atoi(tokens[4]);
+        if (size != NULL) *size = file_size;
     }
 
     return (int)stg_port;

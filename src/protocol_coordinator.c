@@ -64,7 +64,16 @@ int parse_storage_port(const char* buf, uint32_t* port) {
 
 uint32_t accept_registration(const char* buf, uint32_t *port) {
     if (strncmp(buf, "REGISTER ", 9) != 0) return ERR_BAD_REQUEST;
-    if (parse_storage_port(buf + 9, port) != 0) return ERR_INVALID_PORT;
+    char port_str[16];
+    size_t len = strlen(buf + 9);
+
+    if (len < 2 || len >= sizeof(port_str) || buf[9 + len - 1] != '\n') return ERR_INVALID_PORT;
+
+    memcpy(port_str, buf + 9, len - 1);
+    port_str[len - 1] = '\0';
+
+    if (parse_storage_port(port_str, port) != 0) return ERR_INVALID_PORT;
+
     return OK;
 }
 

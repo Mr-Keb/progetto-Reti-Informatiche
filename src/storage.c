@@ -132,8 +132,11 @@ int main(int argc, char** argv) {
                 perror("Errore nella recv crd");
                 return EXIT_FAILURE;
             }
-            
-            switch (get_command_type(crd_buffer)) {
+            char* tokens[MAX_ARGS];
+            char copy[sizeof(crd_buffer)];
+            strcpy(copy, crd_buffer);
+            if (split_message(copy, tokens) == -1) continue;
+            switch (get_command_type(tokens[0])) {
             case CMD_REGISTERED:
                 if (validate_registration(crd_buffer) != 0) {
                     fprintf(stderr, "Errore nella registrazione al coordinatore: %s", crd_buffer);
