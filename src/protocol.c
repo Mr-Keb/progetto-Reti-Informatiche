@@ -325,6 +325,8 @@ uint32_t recv_file(des_conn* c, const char* path, const char* name, size_t size)
 
 int split_message(char* buf, char** args) {
     if (buf == NULL || args == NULL) return -1;
+    if (strlen(buf) == 0) return -1;        //stringa vuota
+    if (buf[strlen(buf) - 1] != '\n') return -1;    //manca carattere a capo
     buf[strlen(buf) - 1] = '\0';
     if (buf[0] == '\0' || buf[0] == ' ') return -1;
 

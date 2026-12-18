@@ -31,7 +31,8 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    uint32_t port = atoi(argv[1]);
+    uint32_t port;
+    if (parse_uint(argv[1], MAX_PORT_NUM, &port) != 0) return EXIT_FAILURE;
     uint32_t new_port = 0;
     int coord_fd, new_fd = 0;
     struct sockaddr_in coord_addr, new_addr;
@@ -193,12 +194,15 @@ int main(int argc, char** argv) {
                             FD_CLR(i, &master_read);
                             continue;
                         }
-                        prepare_cmd(c, "ACK\n");
-                        if (inserisci_in_memoria(c, tokens[1], atoi(tokens[2])) == -1) {
+                        uint32_t size;
+                        //controlli già fatti da storage, faccio solo parsing
+                        parse_uint(tokens[2], MAX_FILE_SIZE, &size);
+                        if (inserisci_in_memoria(c, tokens[1], size) == -1) {
                             close_connection(c);
                             FD_CLR(i, &master_read);
                             continue;
                         }
+                        prepare_cmd(c, "ACK\n");
                         FD_CLR(i, &master_read);
                         FD_SET(i, &master_write);
                         break;

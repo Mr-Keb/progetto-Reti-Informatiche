@@ -286,13 +286,13 @@ int main(int argc, char** argv) {
                 }
 
                 //se tutto ok invio il comando DATA <size>
-                if (send_cmd(&c_clt, "DATA %d\n", file_size) == -1) {
+                if (send_cmd(&c_clt, "DATA %zu\n", file_sz) == -1) {
                     perror("DATA al client");
                     close(new_fd);
                     continue;
                 }
                 //invio il file
-                uint32_t s = send_file(&c_clt, path, file_size);
+                uint32_t s = send_file(&c_clt, path, file_sz);
                 if (s != OK) {
                     fprintf(stderr, "errore nell'invio del file %s", err_to_str(s));
                     close(new_fd);
