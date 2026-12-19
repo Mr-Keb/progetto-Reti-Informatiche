@@ -92,6 +92,8 @@ int main(int argc, char** argv) {
     //inizio la connessione con il coordinator
     if (connect(stg_crd_fd, (struct sockaddr*) &coord_addr, sizeof(coord_addr)) == -1) {
         perror("Errore nella connessione al coordinatore");
+        close(stg_crd_fd);
+        close(stg_lstn_fd);
         return EXIT_FAILURE;
     }
     printf("Connessione al coordinator riuscita!\n");

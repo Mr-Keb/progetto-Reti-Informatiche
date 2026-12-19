@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
         int r = send_cmd(&crd_conn, "GET %s\n", argv[3]);
         if (r == -1) {
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
 
@@ -94,6 +95,7 @@ int main(int argc, char** argv) {
         if (r == -1) {
             perror("ricezione dal coordinatore");
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("ricevute info: %s", buffer);
@@ -103,6 +105,7 @@ int main(int argc, char** argv) {
         size_t file_size = 0;
         int g = route_storage(buffer, 1, &file_size);
         if (g == -1) {
+            close(stg_fd);
             return EXIT_FAILURE;
         }
 
@@ -110,6 +113,7 @@ int main(int argc, char** argv) {
         strg_addr.sin_port = htons(g);
         if (connect(stg_fd, (struct sockaddr*) &strg_addr, sizeof(strg_addr)) == -1) {
             perror("connect allo storage");
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("connessione allo storage riuscita\n");
@@ -126,8 +130,8 @@ int main(int argc, char** argv) {
         //attendo il messaggio DATA <file_size>
         r = recv_line(&stg_conn, buffer, sizeof(buffer));
         if (r == -1) {
-            perror("ricezione dal coordinatore");
-            close(crd_fd);
+            perror("ricezione da storage");
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("ricevuto messaggio %s", buffer);
@@ -179,6 +183,7 @@ int main(int argc, char** argv) {
         int sz = get_file_stats(argv[3], argv[4]);
         if (sz == -1) {
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
 
@@ -186,6 +191,7 @@ int main(int argc, char** argv) {
         r = send_cmd(&crd_conn, "PUT %s %d\n", argv[4], sz);
         if (r == -1) {
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("PUT inviato\n");
@@ -194,6 +200,7 @@ int main(int argc, char** argv) {
         if (r == -1) {
             perror("ricezione dal coordinatore");
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("ricevute info: %s", buffer);
@@ -203,6 +210,7 @@ int main(int argc, char** argv) {
         if (p == -1) {
             fprintf(stderr, "errore nel recuper delle info dello storage\n");
             close(crd_fd);
+            close(stg_fd);
             return EXIT_FAILURE;    
         }
         printf("ricevuta porta %d\n", p);
@@ -213,6 +221,7 @@ int main(int argc, char** argv) {
         strg_addr.sin_port = htons(p);
         if (connect(stg_fd, (struct sockaddr*) &strg_addr, sizeof(strg_addr)) == -1) {
             perror("connect allo storage");
+            close(stg_fd);
             return EXIT_FAILURE;
         }
         printf("connessione allo storage riuscita\n");
@@ -261,6 +270,8 @@ int main(int argc, char** argv) {
         return EXIT_SUCCESS;
 
     case CMD_LIST:
+        //non ho bisogno del socket di storage
+        close(stg_fd);
         //invio il comando al coordinatore
         int ret = send_cmd(&crd_conn, "LIST\n");
         if (ret == -1) return EXIT_FAILURE;
@@ -285,6 +296,7 @@ int main(int argc, char** argv) {
     
     default:
         close(crd_fd);
+        close(stg_fd);
         return EXIT_FAILURE;
     }
 }
